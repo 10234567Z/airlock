@@ -1,9 +1,9 @@
 import { CircleCheck } from 'lucide-preact';
-import { acknowledge, type lastSubmission } from '../browser/deposits.ts';
+import { acknowledge, depositing, type lastSubmission } from '../browser/deposits.ts';
 import { confirmation, SubmissionError } from '../stellar/confirmation.ts';
 import type { Payer } from '../stellar/submit.ts';
 import { Alert, Busy, HashLink, Modal } from '../ui/common.tsx';
-import { useLive } from '../ui/hooks.ts';
+import { useLive, useTask } from '../ui/hooks.ts';
 
 type Props = {
   payer: Payer;
@@ -12,7 +12,9 @@ type Props = {
 };
 
 export function DepositCheck({ payer, step, close }: Props) {
+  const job = useTask();
   const { data, error, refresh } = useLive(async () => {
+    if (await depositing(payer)) return { busy: true };
     if (step.stage === 'unavailable') return { warning: 'The saved transaction record is damaged.' };
     try {
       const { receipt, closedThrough } = await confirmation(step.hash);
@@ -28,15 +30,16 @@ export function DepositCheck({ payer, step, close }: Props) {
       throw error;
     }
     return undefined;
-  }, step.hash, 5000, result => Boolean(result));
+  }, step.hash, 5000, result => Boolean(result && !result.busy));
 
-  return <Modal title="Check previous deposit" close={close}>
+  return <Modal title="Check previous deposit" close={close} busy={job.busy}>
     <div class="stack">
       {step.hash && <div class="between wrap">
         <strong>{step.stage === 'exchange' ? 'Stellar exchange' : 'Wallet deposit'}</strong>
         <HashLink id={step.hash} />
       </div>}
       <Alert text={error} retry={refresh} />
+      {data?.busy && <Busy step="A deposit is in progress in another tab" />}
       {!data && !error && <Busy step="Waiting for Stellar confirmation" />}
       {data?.receipt && <div class="note row" role="status">
         <CircleCheck size={18} />Transaction confirmed in ledger #{data.receipt.ledger}
@@ -44,7 +47,11 @@ export function DepositCheck({ payer, step, close }: Props) {
       <Alert text={data?.warning} />
       <p class="small">Check your balances before adding more USDC. The exchange and wallet deposit are separate transactions.
         Any USDC still in the classic account is available for your next deposit.</p>
-      {data && <button class="btn" onClick={() => { acknowledge(payer, step.hash); close(); }}>
+      <Alert text={job.error} />
+      {data && !data.busy && <button class="btn" disabled={job.busy} onClick={() => job.run(async () => {
+        await acknowledge(payer, step.hash);
+        close();
+      })}>
         Review balances
       </button>}
     </div>

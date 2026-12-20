@@ -1,11 +1,12 @@
 import { ChevronDown, Plus, RefreshCw } from 'lucide-preact';
-import { useState } from 'preact/hooks';
-import { lastSubmission } from '../browser/deposits.ts';
+import { useEffect, useState } from 'preact/hooks';
+import { lastSubmission, watchDeposits } from '../browser/deposits.ts';
 import { decimal } from '../core/values.ts';
 import type { Payer } from '../stellar/submit.ts';
 import type { Wallet } from '../stellar/wallet.ts';
 import { Address, Alert, Busy } from '../ui/common.tsx';
 import { AssetLabel } from '../ui/Fields.tsx';
+import { DepositCheck } from './DepositCheck.tsx';
 import { TopUp } from './TopUp.tsx';
 
 export type BalanceProps = {
@@ -14,6 +15,21 @@ export type BalanceProps = {
 
 export function Balance({ wallet, payer, balance, error, refresh }: BalanceProps) {
   const [deposit, setDeposit] = useState(false);
+  const [previous, setPrevious] = useState(() => lastSubmission(payer));
+  useEffect(() => watchDeposits(payer, () => {
+    const pending = lastSubmission(payer);
+    setPrevious(pending);
+    if (!pending) setDeposit(false);
+    refresh();
+  }), [payer, refresh]);
+  function update() {
+    setPrevious(lastSubmission(payer));
+    refresh();
+  }
+  function close() {
+    setDeposit(false);
+    update();
+  }
   return <section class="balance stack">
     <div class="between">
       <span class="eyebrow">Available balance</span>
@@ -23,8 +39,8 @@ export function Balance({ wallet, payer, balance, error, refresh }: BalanceProps
     </div>
     {error ? <Alert text={error} retry={refresh} /> : balance === undefined ? <Busy step="Reading USDC balance" /> :
       <div class="row wrap"><strong class="display number" data-balance>{decimal(balance)}</strong><AssetLabel /></div>}
-    <button class="btn bright" onClick={() => setDeposit(true)}>
-      {lastSubmission(payer) ? 'Check previous deposit' : <><Plus size={19} />Add USDC</>}
+    <button class="btn bright" onClick={() => { setPrevious(lastSubmission(payer)); setDeposit(true); }}>
+      {previous ? 'Check previous deposit' : <><Plus size={19} />Add USDC</>}
     </button>
     <details>
       <summary>Wallet addresses <ChevronDown size={16} /></summary>
@@ -35,8 +51,8 @@ export function Balance({ wallet, payer, balance, error, refresh }: BalanceProps
         <Address id={payer.id} label="fee account address" />
       </div>
     </details>
-    {deposit && <TopUp payer={payer} wallet={wallet} refresh={refresh} close={() => {
-      setDeposit(false); refresh();
-    }} />}
+    {deposit && (previous
+      ? <DepositCheck key={previous.hash} payer={payer} step={previous} close={close} />
+      : <TopUp payer={payer} wallet={wallet} refresh={update} close={close} />)}
   </section>;
 }

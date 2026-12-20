@@ -5,6 +5,29 @@ import { storage } from './journal.ts';
 
 const key = (payer: Payer) => `airlock:testnet:deposit:${payer.id}`;
 
+// One tab owns both steps. A second tab must not acknowledge a completed
+// exchange while the first is still preparing the corresponding deposit.
+function exclusive<T>(payer: Payer, task: () => Promise<T>) {
+  ensure(navigator.locks, 'Use a browser with Web Locks support to add USDC.');
+  return navigator.locks.request(key(payer), { ifAvailable: true }, lock => {
+    ensure(lock, 'A deposit is in progress in another tab. Wait for it to finish.');
+    return task();
+  });
+}
+
+export function watchDeposits(payer: Payer, update: () => void) {
+  const sync = (event: StorageEvent) => {
+    if (event.key === null || event.key === key(payer)) update();
+  };
+  window.addEventListener('storage', sync);
+  return () => window.removeEventListener('storage', sync);
+}
+
+export async function depositing(payer: Payer) {
+  const locks = await navigator.locks?.query();
+  return locks?.held?.some(lock => lock.name === key(payer));
+}
+
 export function lastSubmission(payer: Payer) {
   const raw = storage().getItem(key(payer));
   if (!raw) return;
@@ -19,13 +42,24 @@ export function lastSubmission(payer: Payer) {
   return { stage: 'unavailable', hash: '' } as const;
 }
 
-export function acknowledge(payer: Payer, hash: string) {
+function clear(payer: Payer, hash: string) {
   if (lastSubmission(payer)?.hash === hash) storage().removeItem(key(payer));
+}
+
+export function acknowledge(payer: Payer, hash: string) {
+  return exclusive(payer, async () => clear(payer, hash));
+}
+
+export function deposit(payer: Payer, wallet: string, offer: Quote, progress: Progress) {
+  return exclusive(payer, async () => {
+    ensure(!lastSubmission(payer), 'Review the previous transaction before continuing.');
+    return submitDeposit(payer, wallet, offer, progress);
+  });
 }
 
 // Persist each hash before the first byte of its transaction can leave this
 // browser. A page reload or lost response leaves a lookup, never a resubmit.
-export async function deposit(payer: Payer, wallet: string, offer: Quote, progress: Progress) {
+async function submitDeposit(payer: Payer, wallet: string, offer: Quote, progress: Progress) {
   let previous: string | undefined;
   function record(step: DepositStep) {
     ensure(lastSubmission(payer)?.hash === previous, 'Review the previous transaction before continuing.');
@@ -39,10 +73,10 @@ export async function deposit(payer: Payer, wallet: string, offer: Quote, progre
   }
   try {
     const receipts = await topUp(payer, wallet, offer, progress, record);
-    acknowledge(payer, receipts.deposit.hash);
+    clear(payer, receipts.deposit.hash);
     return receipts;
   } catch (error) {
-    if (error instanceof SubmissionError && error.hash === previous) acknowledge(payer, error.hash);
+    if (error instanceof SubmissionError && error.hash === previous) clear(payer, error.hash);
     throw error;
   }
 }
