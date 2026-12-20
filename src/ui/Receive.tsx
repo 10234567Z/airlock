@@ -1,4 +1,5 @@
 import { ArrowDownLeft, ArrowRight, CheckCircle2, Clock3, Plus, QrCode, Shuffle } from 'lucide-preact';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { activeRequest, saveRequest, type ActiveRequest } from '../browser/journal.ts';
 import { parseRequest, requestCode } from '../core/request.ts';
@@ -100,7 +101,7 @@ function Inbox({ data, error, refresh }: { data?: PaymentRecord[]; error?: strin
   </section>;
 }
 
-export function Receive({ payer, walletURL }: { payer: Payer; walletURL?: string }) {
+export function Receive({ payer, walletURL, children }: { payer: Payer; walletURL?: string; children?: ComponentChildren }) {
   const job = useTask();
   const [active, setActive] = useState(() => activeRequest(payer.id));
   const { data, error, refresh } = useLive(() => classic(payer.id), payer.id, 9000);
@@ -131,6 +132,7 @@ export function Receive({ payer, walletURL }: { payer: Payer; walletURL?: string
             <Address id={payer.id} label="receiving address" />
           </>}
           <p class="small">This browser holds the key for this Testnet address. It also pays network fees. Clearing site data removes access to this account.</p>
+          {data.line && children}
           {!data.line && <button class="btn" disabled={job.busy} onClick={() => job.run(async progress => {
             await activate(payer, progress, true);
             refresh();

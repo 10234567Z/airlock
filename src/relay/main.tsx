@@ -8,12 +8,15 @@ import { peer, Shell } from '../ui/Shell.tsx';
 import { Transfer } from '../ui/Transfer.tsx';
 import { FeeAccount } from './FeeAccount.tsx';
 import { Import } from './Import.tsx';
+import { MemoRequirement } from './MemoRequirement.tsx';
 import { PublicReceipt } from './PublicReceipt.tsx';
 
 function Relay({ route }: { route: string }) {
   const { data: payer, error, refresh } = useLive(() => devicePayer('relay'), 'relay');
   if (!payer) return error ? <Alert text={error} retry={refresh} /> : <Busy step="Opening relay" />;
-  if (route === 'receive') return <Receive payer={payer} walletURL={peer} />;
+  if (route === 'receive') return <Receive payer={payer} walletURL={peer}>
+    <MemoRequirement payer={payer} />
+  </Receive>;
   if (route === 'activity') return <Activity />;
   if (route.startsWith('transfer/')) return <Transfer id={route.slice(9)} key={route} payer={payer} />;
   return <div class="stack loose">

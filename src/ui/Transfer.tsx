@@ -6,6 +6,7 @@ import { settlement } from '../protocol/history.ts';
 import { setupWidth } from '../protocol/instructions.ts';
 import { relay } from '../protocol/relay.ts';
 import { inspect, nextInstruction, type Phase, type Snapshot } from '../protocol/state.ts';
+import { memoRequirement } from '../stellar/memo.ts';
 import { bump, type Payer, type Progress } from '../stellar/submit.ts';
 import { status } from './Activity.tsx';
 import { Alert, Busy, CopyButton } from './common.tsx';
@@ -54,6 +55,17 @@ function hasReceipt(plan: Plan, state: Snapshot) {
   }
 }
 
+// SEP-29 is an advisory signal. Every Airlock payment includes a validated
+// memo, even if the recipient has never published this account data.
+function RecipientNotice({ id }: { id: string }) {
+  const { data } = useLive(() => memoRequirement(id), id, 30_000);
+  if (data?.rule !== 'required') return null;
+  return <div class="note stack tight">
+    <strong>Recipient requires a memo (SEP-29)</strong>
+    The setting leaves the type and value unspecified. Confirm both with the recipient.
+  </div>;
+}
+
 export function Transfer({ id, payer, sender, approve }: Props) {
   const { plan, code, hashes } = findTransfer(id);
   const job = useTask();
@@ -97,6 +109,7 @@ export function Transfer({ id, payer, sender, approve }: Props) {
           {data.closed || ['delivered', 'returned'].includes(phase) ?
             <div class="note row"><CircleCheck size={21} />{guidance[phase]}</div> :
             <p>{guidance[phase]}</p>}
+          {sender && phase === 'prepared' && <RecipientNotice id={plan.recipient} />}
           {!data.closed && !['delivered', 'returned', 'unfunded'].includes(phase) && <Ledger state={data} plan={plan} />}
           {['unfunded', 'delivered', 'returned', 'expired'].includes(phase) && !data.closed && !action &&
             <p class="small">{data.ledger < plan.born + setupWidth
