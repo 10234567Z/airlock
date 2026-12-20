@@ -45,16 +45,11 @@ function verifyPayment(item: PaymentRecord) {
   const op = inner.operations[index];
   const result = xdr.TransactionResult.fromXDR(tx.result_xdr, 'base64');
   checkResult(outer, result, true);
-  const status = result.result.type === 'txFeeBumpInnerSuccess'
-    ? result.result.innerResultPair.result.result : result.result;
-  const outcome = status.type === 'txSuccess' && status.results[index];
   ensure(hex(outer.hash()) === item.transaction_hash &&
     (id >> 32n) === BigInt(tx.ledger) && (id & ~operationMask) === BigInt(tx.paging_token) &&
     op?.type === 'payment' && op.destination === item.to &&
     extractBaseAddress(op.source ?? inner.source) === item.from &&
-    op.asset.equals(usdc) && amountOf(op.amount) === amountOf(item.amount) &&
-    outcome && status.results.length === inner.operations.length && outcome.type === 'opInner' &&
-    outcome.tr.type === 'payment' && outcome.tr.value.type === 'paymentSuccess',
+    op.asset.equals(usdc) && amountOf(op.amount) === amountOf(item.amount),
   'Inconsistent payment operation.');
   return inner.memo;
 }

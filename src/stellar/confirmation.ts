@@ -31,13 +31,27 @@ export function checkResult(
   const status = result.result;
   if (status.type === 'txFeeBumpInnerSuccess' || status.type === 'txFeeBumpInnerFailed') {
     ensure('innerTransaction' in actual &&
-      hex(status.innerResultPair.transactionHash.value) === hex(actual.innerTransaction.hash()),
+      hex(status.innerResultPair.transactionHash.value) === hex(actual.innerTransaction.hash()) &&
+      (status.type === 'txFeeBumpInnerSuccess') === (status.innerResultPair.result.result.type === 'txSuccess'),
     'Unexpected fee bump confirmation.');
   }
-  ensure(ok === (status.type === 'txSuccess' || status.type === 'txFeeBumpInnerSuccess'),
+  ensure(result.feeCharged >= 0n && ok === (status.type === 'txSuccess' || status.type === 'txFeeBumpInnerSuccess'),
     'Stellar returned an inconsistent confirmation.');
-  if (ok) ensure(('innerTransaction' in actual) === (status.type === 'txFeeBumpInnerSuccess'),
-    'The transaction and result types do not match.');
+  if (!ok) return;
+  const tx = 'innerTransaction' in actual ? actual.innerTransaction : actual;
+  const inner = status.type === 'txFeeBumpInnerSuccess' ? status.innerResultPair.result.result : status;
+  const envelope = tx.toEnvelope();
+  ensure(('innerTransaction' in actual) === (status.type === 'txFeeBumpInnerSuccess') &&
+    envelope.type !== 'envelopeTypeTxFeeBump' && inner.type === 'txSuccess',
+  'The transaction and result types do not match.');
+
+  // Every operation must have its own successful result, in envelope order.
+  // Use the XDR operation type: several SDK helpers share a wire operation.
+  const { operations } = envelope.value.tx;
+  ensure(operations.length > 0 && operations.length === inner.results.length &&
+    inner.results.every((op, i) => op.type === 'opInner' &&
+      op.tr.type === operations[i]!.body.type && op.tr.value.toXdrObject().code === 0),
+  'Could not verify the operation results against the transaction.');
 }
 
 // Recompute the hash: getTransaction's txHash can be the original query
