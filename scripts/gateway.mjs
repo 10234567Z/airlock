@@ -1,7 +1,7 @@
 // The local wallet only reaches Soroban RPC through this loopback service.
 // No signer or wallet state is held here. The relay has its own connection.
 const methods = new Set([
-  'getNetwork', 'getHealth', 'getLedgerEntries', 'getTransaction',
+  'getNetwork', 'getHealth', 'getLatestLedger', 'getLedgerEntries', 'getTransaction',
   'sendTransaction', 'simulateTransaction',
 ]);
 

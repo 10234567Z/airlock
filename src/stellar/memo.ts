@@ -1,6 +1,7 @@
 import { Account, Operation, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
 import { ensure } from '../core/values.ts';
-import { accountKey, horizon, network, server } from './network.ts';
+import { accountKey, network, server } from './network.ts';
+import { baseReserve } from './reserves.ts';
 import { inclusionFee, submit, type BeforeSend, type Payer } from './submit.ts';
 
 // SEP-29 specifies a single ASCII "1". A different value belongs to the
@@ -23,16 +24,6 @@ export async function memoRequirement(id: string) {
   ensure(source?.type === 'account' && (!entry || entry.type === 'data'),
     'Could not read the memo requirement for this Testnet account.');
   return { rule: memoRule(entry?.data.dataValue.value), sequence: source.account.seqNum, ledger: latestLedger };
-}
-
-async function baseReserve() {
-  const res = await fetch(`${horizon}/ledgers?order=desc&limit=1`, {
-    cache: 'no-store', signal: AbortSignal.timeout(12_000),
-  });
-  ensure(res.ok, 'Could not check the Testnet reserve.');
-  const reserve = (await res.json())._embedded.records[0].base_reserve_in_stroops;
-  ensure(Number.isSafeInteger(reserve) && reserve > 0, 'Unexpected Testnet reserve.');
-  return BigInt(reserve);
 }
 
 export async function reviewRequirement(id: string, publish: boolean) {
