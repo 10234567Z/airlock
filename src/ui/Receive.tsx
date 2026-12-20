@@ -20,25 +20,28 @@ function Request({ id, deposits, walletURL }: { id: string; deposits?: PaymentRe
   if (active) {
     const request = parseRequest(active.uri);
     const received = deposits?.filter(d => matches(d, request, active.afterLedger));
+    const matched = Boolean(received?.length);
     return <section class="panel stack">
       <h2 class="row"><QrCode size={21} />Payment request</h2>
-      <p>Share this request for <strong>{decimal(request.amount)} USDC</strong> with memo {request.memo.type === 'id' ? 'ID' : 'text'} <bdi>{request.memo.value}</bdi>.</p>
-      {received && (received.length ? <div class="note stack tight">
+      <p><strong>{decimal(request.amount)} USDC</strong> with memo {request.memo.type === 'id' ? 'ID' : 'text'} <bdi>{request.memo.value}</bdi></p>
+      {received && (received.length ? <div class="note stack tight" role="status">
         <strong class="row"><CheckCircle2 size={18} />{received.length === 1 ? 'Matching deposit' : `${received.length} matching deposits`}</strong>
         {received.map(d => <HashLink key={d.id} id={d.transaction_hash} />)}
       </div> : <div class="row small muted"><Clock3 size={16} />Awaiting a matching deposit</div>)}
-      <QR code={active.uri} name="request" />
-      <a class="btn" href={`${walletURL ?? ''}#pay/${active.uri}`}
-        target={walletURL ? '_blank' : '_self'} rel="noreferrer">
-        Open request in wallet<ArrowRight size={17} />
-      </a>
+      {received && !matched && <>
+        <QR code={active.uri} name="request" />
+        <a class="btn" href={`${walletURL ?? ''}#pay/${active.uri}`}
+          target={walletURL ? '_blank' : '_self'} rel="noreferrer">
+          Open request in wallet<ArrowRight size={17} />
+        </a>
+      </>}
       <p class="hint">Checks the last 30 payment operations for this amount and memo after ledger #{active.afterLedger}. Any sender can pay.</p>
       <button class="btn secondary" onClick={() => {
         saveRequest(id);
-        setValue(decimal(request.amount));
-        setMemo(request.memo);
+        setValue(matched ? '' : decimal(request.amount));
+        setMemo(matched ? { type: 'id', value: '' } : request.memo);
         setActive(undefined);
-      }}>Edit request</button>
+      }}>{matched ? 'New request' : 'Edit request'}</button>
     </section>;
   }
   return <section class="panel stack">
@@ -80,7 +83,8 @@ function Inbox({ data, error, refresh }: { data?: PaymentRecord[]; error?: strin
     {data?.slice(0, 5).map(payment => <div class="between record" key={payment.id}>
       <div>
         <strong>+{decimal(amountOf(payment.amount))} USDC</strong>
-        <p class="small">Memo {payment.transaction.memo_type}: <bdi>{payment.transaction.memo}</bdi></p>
+        <p class="small">{payment.transaction.memo_type === 'none' ? 'No memo' :
+          <>Memo {payment.transaction.memo_type === 'id' ? 'ID' : payment.transaction.memo_type}: <bdi>{payment.transaction.memo}</bdi></>}</p>
       </div>
       <HashLink id={payment.transaction_hash} />
     </div>)}
