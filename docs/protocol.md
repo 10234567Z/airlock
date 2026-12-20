@@ -117,6 +117,12 @@ reserve units: two for the account, one for the trustline and nine for signers.
 If a payment attempt consumes its signer before funding, Airlock checks the
 included failure and zero balance, prevents approval and offers cleanup.
 
+The live test deliberately submits the three return transactions against an
+[unfunded transfer account](https://horizon-testnet.stellar.org/accounts/GC5EI6XZYAPSJIOYVRV5XNM6XJEEJJOEK6JXB7K5ZGQ23YGIAVZZCJWS/transactions?include_failed=true&order=asc).
+Each included failure advanced the sequence. The final close released the
+reserve. This checks signer consumption and cleanup with zero USDC at risk.
+`npm run verify` also checks that this history cannot produce a payment receipt.
+
 ## Read-only receipts
 
 Opening a receipt requires no key or browser storage. The relay reads the

@@ -4,6 +4,7 @@ import { decode } from '../src/core/code.ts';
 import { amountOf, decimal } from '../src/core/values.ts';
 import { verifyApproval } from '../src/protocol/approval.ts';
 import { settlement as confirm } from '../src/protocol/history.ts';
+import { instructions } from '../src/protocol/instructions.ts';
 import { inspect } from '../src/protocol/state.ts';
 import { confirmation, SubmissionError } from '../src/stellar/confirmation.ts';
 import { requestedPayments } from '../src/stellar/incoming.ts';
@@ -17,7 +18,7 @@ async function read(path) {
 
 await checkNetwork();
 const records = JSON.parse(await readFile(new URL('../docs/receipts.json', import.meta.url), 'utf8'));
-for (const { code, outcome, settlement, failure, approvalOrigin } of records) {
+for (const { code, outcome, settlement, failures = [], approvalOrigin } of records) {
   const plan = decode(code);
   const state = await inspect(plan);
   assert.ok(state.closed);
@@ -37,12 +38,11 @@ for (const { code, outcome, settlement, failure, approvalOrigin } of records) {
   });
   assert.notEqual(result.payer, plan.sponsor);
   assert.equal(result.ledger < plan.cutoff, delivered);
-  const failures = state.events.filter(e => e.failure);
-  assert.deepEqual(failures.map(e => e.failure), failure ? [failure] : []);
-  if (failure) {
-    assert.equal(failures[0].kind, 'payment');
-    await assert.rejects(confirmation(failures[0].hash),
-      error => error instanceof SubmissionError && error.included && error.code === failure);
+  const failed = state.events.filter(e => e.failure);
+  assert.deepEqual(failed.map(e => ({ kind: e.kind, code: e.failure })), failures);
+  for (const event of failed) {
+    await assert.rejects(confirmation(event.hash),
+      error => error instanceof SubmissionError && error.included && error.code === event.failure);
   }
   if (delivered) {
     const tx = await read(`transactions/${settlement}`);
@@ -64,3 +64,19 @@ for (const { code, outcome, settlement, failure, approvalOrigin } of records) {
   console.log(outcome, decimal(plan.amount), 'USDC', `${horizon}/transactions/${settlement}`,
     `\n  Verified passkey approval from ${approvalOrigin}`);
 }
+
+// This separate account had no wallet funding. Its real included failures
+// demonstrate sequence advancement, and must never produce a payment receipt.
+const empty = decode('AIRLOCK:T1:GC5EI6XZYAPSJIOYVRV5XNM6XJEEJJOEK6JXB7K5ZGQ23YGIAVZZCJWS:CBDXARHNETF7XHBTG6VNEM2B5TV6POUJARMGLOP2TM6YZ4BVCW6LNNHF:GAUX7M3G3FLHWB4W3K2KZOAMR7QWUZO6FQCRQ4B3KAC7XOALBC2BBC3R:GBPRZXDHOVPVPHTD676YD6KL3PCVYZHVWAUYBXQHLRAN6A2IX2GUTKIG:0.0831093:6346842:6346854:I:353734303632353634343134303034373232');
+const { events, phase, closed } = await inspect(empty);
+const { payment, returns, closes } = instructions(empty);
+assert.equal(phase, 'unfunded');
+assert.ok(closed);
+assert.throws(() => confirm(empty, events), /Could not verify/);
+assert.deepEqual(events.map(e => [e.kind, e.sequence, e.failure]), [
+  ['setup', undefined, undefined],
+  ['payment', payment.sequence, 'paymentUnderfunded'],
+  ...returns.map(tx => ['return', tx.sequence, 'invokeHostFunctionTrapped']),
+  ['close', closes.at(-1).sequence, undefined],
+]);
+console.log('Unfunded account: checked all three return slots and final cleanup.', events.at(-1).hash);
