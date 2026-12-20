@@ -14,7 +14,7 @@ export type Payer = {
 };
 export type Progress = (step: string) => void;
 
-const inclusionFee = '1000'; // Maximum bid per operation in stroops.
+export const inclusionFee = '1000'; // Maximum bid per operation in stroops.
 export const maxFee = 10_000_000n;
 
 export async function transaction(payer: Payer) {
