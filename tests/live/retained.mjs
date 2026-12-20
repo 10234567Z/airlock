@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { decimal } from '../../src/core/values.ts';
 import { classic, horizon, walletBalance } from '../../src/stellar/network.ts';
 import { click, heading, screenshot } from './devices.mjs';
-import { checkExchange, quotedXlm } from './wallet.mjs';
+import { checkExchange } from './wallet.mjs';
+import { quotedXlm } from './reserves.mjs';
 
 // Close a tab immediately after submission of the purchase. No wallet
 // deposit has been signed yet. The original tab can recover the USDC.

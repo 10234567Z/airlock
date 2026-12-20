@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { decimal } from '../../src/core/values.ts';
 import { horizon, walletBalance } from '../../src/stellar/network.ts';
 import { click, screenshot } from './devices.mjs';
-import { checkExchange, quotedXlm } from './wallet.mjs';
+import { checkExchange } from './wallet.mjs';
+import { quotedXlm } from './reserves.mjs';
 
 // Submit through the normal wallet gateway. Interrupt only the subsequent
 // confirmation reads, then reload and let the real Horizon index catch up.

@@ -6,12 +6,7 @@ import { classic, horizon, issuer, server, walletBalance } from '../../src/stell
 import { click, heading, output, screenshot } from './devices.mjs';
 import { setRequirement } from './requirement.mjs';
 import { retryUnfunded } from './repeat.mjs';
-
-export async function quotedXlm(modal, label) {
-  const cost = await modal.getByText(label, { exact: true }).locator('..').locator('strong').innerText();
-  assert.match(cost, / XLM$/);
-  return amountOf(cost.slice(0, -4));
-}
+import { checkReserveFallback, checkSetup, quotedXlm, reviewSetup } from './reserves.mjs';
 
 // Compare the displayed maximum with both the signed operation and the
 // XLM actually spent. Existing classic USDC must reduce the purchase.
@@ -83,6 +78,9 @@ export async function createWallet(page, total) {
   }
   await click(modal, 'Review deposit');
   await modal.getByText('Deposit amount').locator('..').getByText(`${decimal(total)} USDC`).waitFor();
+  await click(modal, 'Edit amount');
+  assert.equal(await modal.getByLabel('Amount').inputValue(), decimal(total));
+  await click(modal, 'Review deposit');
   const price = await quotedXlm(modal, 'Quoted cost');
   const maximum = await quotedXlm(modal, 'Maximum cost');
   assert.ok(maximum >= price && maximum * 100n <= price * 101n);
@@ -196,8 +194,11 @@ export async function prepareDraft(page, payment, ledgers, name, requestImage, r
   assert.equal(await page.getByLabel('Deposit memo').inputValue(), payment.memo.value);
   if (retry) await retryUnfunded(page, retry);
   await page.getByLabel('Delivery window').selectOption(String(ledgers));
+  if (name === 'unfunded') await checkReserveFallback(page);
+  const review = name === 'unfunded' || name === 'hosted-payment' ? await reviewSetup(page) : undefined;
   await click(page, 'Prepare transfer');
   await heading(page, 'Awaiting approval');
+  if (review) await checkSetup(page, review);
   if (requestImage) await page.getByText('Recipient requires a memo (SEP-29)', { exact: true }).waitFor();
   await screenshot(page, `${name}-review`);
 }
