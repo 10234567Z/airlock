@@ -138,7 +138,7 @@ export function Receive({ payer, walletURL, children }: { payer: Payer; walletUR
             await withPayerLock(payer, () => activate(payer, progress, true));
             refresh();
           })}>{job.busy ? <Busy step={job.step} /> : <><Plus size={17} />Enable USDC deposits</>}</button>}
-          <Alert text={job.error} />
+          {!data.line && <Alert text={job.error} />}
         </section>
         {data.line && <Inbox data={history.data?.deposits} error={history.error} refresh={history.refresh} />}
       </div>

@@ -4,6 +4,8 @@ import { topUp, type DepositStep, type Quote } from '../stellar/topup.ts';
 import { storage } from './journal.ts';
 import { payerKey, withPayerLock } from './payerLock.ts';
 
+export const depositReview = 'Review the previous transaction first. Select “Check previous deposit” in the wallet.';
+
 export function watchDeposits(payer: Payer, update: () => void) {
   const sync = (event: StorageEvent) => {
     if (event.key === null || event.key === payerKey(payer)) update();
@@ -43,7 +45,7 @@ export function acknowledge(payer: Payer, hash: string) {
 // could outlive its review or take the sequence needed for a wallet deposit.
 export function withIdlePayer<T>(payer: Payer, task: () => Promise<T>) {
   return withPayerLock(payer, async () => {
-    ensure(!lastSubmission(payer), 'Review the previous transaction first. Select “Check previous deposit” in the wallet.');
+    ensure(!lastSubmission(payer), depositReview);
     return task();
   });
 }
@@ -57,7 +59,7 @@ export function deposit(payer: Payer, wallet: string, offer: Quote, progress: Pr
 async function submitDeposit(payer: Payer, wallet: string, offer: Quote, progress: Progress) {
   let previous: string | undefined;
   function record(step: DepositStep) {
-    ensure(lastSubmission(payer)?.hash === previous, 'Review the previous transaction before continuing.');
+    ensure(lastSubmission(payer)?.hash === previous, depositReview);
     ensure(step.maxTime > 0, 'A deposit must have a transaction deadline.');
     try {
       storage().setItem(payerKey(payer), JSON.stringify(step));

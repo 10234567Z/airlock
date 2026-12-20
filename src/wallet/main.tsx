@@ -57,7 +57,7 @@ function App() {
         route === 'receive' ? <Receive payer={payer} /> :
           route === 'activity' ? <Activity wallet={wallet.id} /> :
             route.startsWith('transfer/') ?
-              <Transfer id={route.slice(9)} key={route} payer={payer} sender
+              <Transfer id={route.slice(9)} key={route} payer={payer} sender={wallet.id}
                 approve={(plan, progress) => withIdlePayer(payer, async () => {
                   await fund(payer, wallet, plan, signChallenge, progress, id => remember(plan, { fund: id }));
                 })} /> : <Dashboard wallet={wallet} payer={payer} request={request} />}

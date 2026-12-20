@@ -1,5 +1,8 @@
 import { ArrowLeft, ArrowUpRight, CircleCheck, Fingerprint, RefreshCw } from 'lucide-preact';
+import { useEffect } from 'preact/hooks';
+import { depositReview, lastSubmission, watchDeposits } from '../browser/deposits.ts';
 import { findTransfer, remember } from '../browser/journal.ts';
+import { payerBusy } from '../browser/payerLock.ts';
 import type { Plan } from '../core/code.ts';
 import { decimal } from '../core/values.ts';
 import { settlement } from '../protocol/history.ts';
@@ -7,7 +10,7 @@ import { setupWidth } from '../protocol/instructions.ts';
 import { relay } from '../protocol/relay.ts';
 import { inspect, nextInstruction, type Phase, type Snapshot } from '../protocol/state.ts';
 import { memoRequirement } from '../stellar/memo.ts';
-import { bump, type Payer, type Progress } from '../stellar/submit.ts';
+import { bump, maxFee, type Payer, type Progress } from '../stellar/submit.ts';
 import { status } from './Activity.tsx';
 import { Alert, Busy, CopyButton } from './common.tsx';
 import { useLive, useTask } from './hooks.ts';
@@ -16,7 +19,7 @@ import { Instructions, Receipt } from './Receipt.tsx';
 import { peer } from './Shell.tsx';
 
 const guidance: Record<Phase, string> = {
-  prepared: 'Check the full address, memo type and amount. Approval moves your USDC into the locked account.',
+  prepared: 'Check the address, amount and exact memo type and value. Approval moves your USDC into the locked account.',
   ready: 'Deliver here or give the QR to another device. Anyone with the code can see the details and submit this exact payment.',
   waiting: 'Delivery is no longer available. The USDC stays locked until the return ledger.',
   returnable: 'The delivery window closed. Submit a return to send the USDC back to the original passkey wallet.',
@@ -29,7 +32,7 @@ const guidance: Record<Phase, string> = {
 type Props = {
   id: string;
   payer: Payer;
-  sender?: boolean;
+  sender?: string;
   approve?: (plan: Plan, progress: Progress) => Promise<void>;
 };
 
@@ -71,10 +74,21 @@ export function Transfer({ id, payer, sender, approve }: Props) {
   const job = useTask();
   const { data, error, refresh } = useLive(() => inspect(plan), id, 5000, state => state.closed);
   const { phase, action } = data ?? {};
-  const canSign = phase === 'prepared' && approve && (data?.ledger ?? 0) + 3 < plan.cutoff;
+  const original = approve && sender === plan.wallet && payer.id === plan.sponsor;
+  const canSign = phase === 'prepared' && original && (data?.ledger ?? 0) + 3 < plan.cutoff;
   const share = data ? data.held > 0n : Boolean(hashes.fund);
   const button = action === 'deliver' ? 'Deliver payment' : action === 'return' ?
     'Return to wallet' : 'Release reserve';
+
+  // Dismiss only the fee-account notice when another tab resolves it.
+  // A fresh click is still required to start WebAuthn.
+  useEffect(() => {
+    if (job.error !== payerBusy && job.error !== depositReview) return;
+    if (!canSign) return job.clear();
+    return watchDeposits(payer, () => {
+      if (!lastSubmission(payer)) job.clear();
+    });
+  }, [job.error, payer, canSign]);
 
   function execute(reviewed: Snapshot) {
     void job.run(async progress => {
@@ -110,13 +124,16 @@ export function Transfer({ id, payer, sender, approve }: Props) {
             <div class="note row"><CircleCheck size={21} />{guidance[phase]}</div> :
             <p>{guidance[phase]}</p>}
           {sender && phase === 'prepared' && <RecipientNotice id={plan.recipient} />}
+          {canSign && <p class="small">The recipient sees a temporary sender address.
+            Avoid services that send refunds back to that address.</p>}
           {!data.closed && !['delivered', 'returned', 'unfunded'].includes(phase) && <Ledger state={data} plan={plan} />}
           {['unfunded', 'delivered', 'returned', 'expired'].includes(phase) && !data.closed && !action &&
             <p class="small">{data.ledger < plan.born + setupWidth
               ? `Release the XLM reserve from ledger #${plan.born + setupWidth}. You can return here from Activity.`
               : 'The account is empty. No reserve release is currently authorized.'}</p>}
           {phase === 'prepared' && !canSign && <div class="note">
-            {approve ? 'Too close to expiry to approve. Prepare a new transfer.' : 'Only the original wallet can fund this transfer.'}
+            {original ? 'Too close to expiry to approve. Prepare a new transfer.' :
+              'Use the original wallet and fee account to approve this transfer.'}
           </div>}
           {phase === 'returnable' && <span class="hint">Return attempt {(data.attempt ?? 0) + 1} of 3</span>}
           {action === 'close' && <p class="small">Close the empty transfer account to release its XLM reserve to the sponsor.</p>}
@@ -125,6 +142,7 @@ export function Transfer({ id, payer, sender, approve }: Props) {
             {job.busy ? <Busy step={job.step} /> : canSign ?
               <><Fingerprint size={19} />Approve with passkey</> : <>{button}<ArrowUpRight size={17} /></>}
           </button>}
+          {canSign && <p class="hint">Your classic account pays up to {decimal(maxFee)} Testnet XLM in funding fees.</p>}
           {action && <p class="hint">This device pays up to {decimal(BigInt(bump(payer, nextInstruction(plan, data)).fee))} Testnet XLM in fees.</p>}
           {hasReceipt(plan, data) && <div class="stack tight">
             <CopyButton title="Copy receipt link" label="Copy receipt link"
