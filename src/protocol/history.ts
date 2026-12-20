@@ -23,24 +23,28 @@ export type Event = Receipt & {
   time: string;
   payer: string;
   failure?: string;
+  sequence?: string;
+  authorization?: string;
 };
 
 // A closed account no longer has signers to inspect. Match the complete
 // setup and the *inner* transaction, regardless of who sponsored inclusion.
-function senderOperation(p: Plan, tx: Transaction): Event['kind'] | undefined {
+function senderOperation(p: Plan, tx: Transaction): Pick<Event, 'kind' | 'authorization'> | undefined {
   if (tx.source !== p.sponsor) return;
   const envelope = tx.toEnvelope();
   if (envelope.type !== 'envelopeTypeTx') return;
   const ops = envelope.v1.tx.operations;
   if (ops.length === 1 && ops[0]!.body.type === 'invokeHostFunction') {
     const expected = transfer(p.wallet, p.transit, p.amount).body;
-    const actual = ops[0]!.body.invokeHostFunctionOp.hostFunction;
+    const { hostFunction, auth } = ops[0]!.body.invokeHostFunctionOp;
     if (expected.type === 'invokeHostFunction' &&
-      expected.invokeHostFunctionOp.hostFunction.toXDR('hex') === actual.toXDR('hex')) return 'fund';
+      expected.invokeHostFunctionOp.hostFunction.toXDR('hex') === hostFunction.toXDR('hex')) {
+      return { kind: 'fund', authorization: auth.length === 1 ? auth[0]!.toXDR('base64') : undefined };
+    }
   }
   const expected = setup(p);
   if (ops.length === expected.length &&
-    ops.every((op, i) => op.toXDR('base64') === expected[i]!.toXDR('base64'))) return 'setup';
+    ops.every((op, i) => op.toXDR('base64') === expected[i]!.toXDR('base64'))) return { kind: 'setup' };
 }
 
 export async function history(p: Plan): Promise<Event[]> {
@@ -58,12 +62,23 @@ export async function history(p: Plan): Promise<Event[]> {
     const outer = TransactionBuilder.fromXDR(row.envelope_xdr, network);
     ensure(hex(outer.hash()) === row.hash, 'Unexpected Horizon envelope hash.');
     const inner = 'innerTransaction' in outer ? outer.innerTransaction : outer;
-    const kind = known.get(hex(inner.hash())) ?? senderOperation(p, inner);
-    if (!kind) continue;
+    const innerId = hex(inner.hash());
+    const kind = known.get(innerId);
+    const match = kind ? { kind, sequence: inner.sequence } : senderOperation(p, inner);
+    if (!match) continue;
+    const payer = 'feeSource' in outer ? outer.feeSource : outer.source;
+    const result = xdr.TransactionResult.fromXDR(row.result_xdr, 'base64');
+    const status = result.result;
+    if (status.type === 'txFeeBumpInnerSuccess' || status.type === 'txFeeBumpInnerFailed') {
+      ensure('innerTransaction' in outer && hex(status.innerResultPair.transactionHash.value) === innerId,
+        'The fee bump result refers to another transaction.');
+    }
+    const successful = status.type === 'txSuccess' || status.type === 'txFeeBumpInnerSuccess';
+    ensure(successful === row.successful && payer === row.fee_account &&
+      String(result.feeCharged) === String(row.fee_charged), 'Inconsistent Horizon transaction result.');
     events.push({
-      kind, hash: row.hash, ledger: row.ledger, time: row.created_at,
-      payer: row.fee_account, fee: String(row.fee_charged),
-      failure: row.successful ? undefined : resultCode(xdr.TransactionResult.fromXDR(row.result_xdr, 'base64')),
+      ...match, hash: row.hash, ledger: row.ledger, time: row.created_at,
+      payer, fee: String(result.feeCharged), failure: successful ? undefined : resultCode(result),
     });
   }
   return events;
@@ -82,5 +97,5 @@ export function settlement(p: Plan, events: Event[]) {
     lock.ledger <= fund.ledger && fund.ledger < p.cutoff &&
     fund.ledger <= result.ledger && (result.ledger < p.cutoff) === (result.kind === 'payment') &&
     (!close || close.ledger >= result.ledger), 'The settlement ledgers do not match this transfer.');
-  return { result, close };
+  return { fund, result, close };
 }

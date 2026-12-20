@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { decode } from '../src/core/code.ts';
 import { amountOf, decimal } from '../src/core/values.ts';
+import { verifyApproval } from '../src/protocol/approval.ts';
 import { settlement as confirm } from '../src/protocol/history.ts';
 import { inspect } from '../src/protocol/state.ts';
 import { checkNetwork, horizon, issuer } from '../src/stellar/network.ts';
@@ -14,7 +15,7 @@ async function read(path) {
 
 await checkNetwork();
 const records = JSON.parse(await readFile(new URL('../docs/receipts.json', import.meta.url), 'utf8'));
-for (const { code, outcome, settlement, failure } of records) {
+for (const { code, outcome, settlement, failure, approvalOrigin } of records) {
   const plan = decode(code);
   const state = await inspect(plan);
   assert.ok(state.closed);
@@ -24,6 +25,9 @@ for (const { code, outcome, settlement, failure } of records) {
   const success = state.events.filter(e => !e.failure);
   assert.deepEqual(success.map(e => e.kind), ['setup', 'fund', delivered ? 'payment' : 'return', 'close']);
   const [setup, fund, result, close] = success;
+  assert.equal(await verifyApproval(plan, fund), approvalOrigin);
+  await assert.rejects(verifyApproval({ ...plan, amount: plan.amount + 1n }, fund), /wallet or transfer/);
+  await assert.rejects(verifyApproval({ ...plan, cutoff: plan.cutoff + 1 }, fund), /window/);
   assert.ok(setup.ledger <= fund.ledger && fund.ledger <= result.ledger && result.ledger <= close.ledger);
   assert.equal(result.hash, settlement);
   assert.notEqual(result.payer, plan.sponsor);
@@ -46,5 +50,6 @@ for (const { code, outcome, settlement, failure } of records) {
     assert.equal(op.asset_code, 'USDC');
     assert.equal(amountOf(op.amount), plan.amount);
   }
-  console.log(outcome, decimal(plan.amount), 'USDC', `${horizon}/transactions/${settlement}`);
+  console.log(outcome, decimal(plan.amount), 'USDC', `${horizon}/transactions/${settlement}`,
+    `\n  Verified passkey approval from ${approvalOrigin}`);
 }
