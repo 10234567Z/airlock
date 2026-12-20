@@ -1,7 +1,9 @@
 import { ArrowDownLeft, ArrowRight, CheckCircle2, Clock3, Plus, QrCode, Shuffle } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { activeRequest, saveRequest, type ActiveRequest } from '../browser/journal.ts';
+import {
+  activeRequest, checkRequestHistory, clearRequest, saveRequest, watchRequest, type ActiveRequest,
+} from '../browser/journal.ts';
 import { withPayerLock } from '../browser/payerLock.ts';
 import { parseRequest, requestCode } from '../core/request.ts';
 import { amountOf, decimal, type DepositMemo } from '../core/values.ts';
@@ -27,6 +29,14 @@ function Request({ id, walletURL, active, setActive, received, unavailable }: Re
   const [value, setValue] = useState('');
   const [memo, setMemo] = useState<DepositMemo>({ type: 'id', value: '' });
   const job = useTask();
+  // A different tab can start the next request. Do not bring back the
+  // previous draft unless this tab explicitly chooses Edit request.
+  useEffect(() => {
+    if (!active) return;
+    setValue('');
+    setMemo({ type: 'id', value: '' });
+    job.clear();
+  }, [active?.uri, active?.afterLedger]);
   if (active) {
     const request = parseRequest(active.uri);
     const matched = Boolean(received?.length);
@@ -58,12 +68,13 @@ function Request({ id, walletURL, active, setActive, received, unavailable }: Re
         </a>
       </>}
       <p class="hint">Checks for this amount and memo after ledger #{active.afterLedger}. Any sender can pay.</p>
-      {received && <button class="btn secondary" onClick={() => {
-        saveRequest(id);
+      <Alert text={job.error} />
+      {received && <button class="btn secondary" disabled={job.busy} onClick={() => job.run(async () => {
+        await clearRequest(id, active, matched);
         setValue(matched ? '' : decimal(request.amount));
         setMemo(matched ? { type: 'id', value: '' } : request.memo);
-        setActive(undefined);
-      }}>{matched ? 'New request' : 'Edit request'}</button>}
+        setActive(activeRequest(id));
+      })}>{matched ? 'New request' : 'Edit request'}</button>}
     </section>;
   }
   return <section class="panel stack">
@@ -75,8 +86,8 @@ function Request({ id, walletURL, active, setActive, received, unavailable }: Re
         const uri = requestCode({ amount, memo, recipient: id });
         progress('Checking available capacity');
         const afterLedger = await checkDestination(id, amount);
-        saveRequest(id, { uri, afterLedger });
-        setActive({ uri, afterLedger });
+        await saveRequest(id, { uri, afterLedger });
+        setActive(activeRequest(id));
       });
     }}>
       <p class="small">Share the address, amount and memo together. The sender can scan this request in the wallet.</p>
@@ -117,17 +128,16 @@ export function Receive({ payer, walletURL, children }: { payer: Payer; walletUR
   const job = useTask();
   const [active, setActive] = useState(() => activeRequest(payer.id));
   const { data, error, refresh } = useLive(() => classic(payer.id), payer.id, 9000);
-  const key = active ? `${payer.id}:${active.afterLedger}:${active.uri}` : payer.id;
+  const key = active ? `${payer.id}:${active.afterLedger}:${active.uri}:${Boolean(active.seen)}` : payer.id;
   const history = useLive(async () => {
-    if (data?.line) return inbox(payer.id, active && parseRequest(active.uri), active?.afterLedger);
+    if (!data?.line) return;
+    const page = await inbox(payer.id, active && parseRequest(active.uri), active?.afterLedger);
+    if (active) await checkRequestHistory(payer.id, active, Boolean(page.received?.length));
+    return page;
   }, data?.line ? key : 'inactive', data?.line ? 10_000 : 0);
   const latest = history.data?.deposits[0]?.id;
   useEffect(() => { if (latest) refresh(); }, [latest, refresh]);
-  useEffect(() => {
-    const sync = () => setActive(activeRequest(payer.id));
-    addEventListener('storage', sync);
-    return () => removeEventListener('storage', sync);
-  }, [payer.id]);
+  useEffect(() => watchRequest(payer.id, setActive), [payer.id]);
   return <div class="stack loose">
     <div class="stack tight">
       <h1>Receive USDC</h1>

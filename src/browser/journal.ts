@@ -92,10 +92,11 @@ export const clearRegistration = () => storage().removeItem(registrationKey);
 export const saveWallet = (wallet: Wallet) => write(walletKey, wallet);
 export const disconnect = () => storage().removeItem(walletKey);
 
-export type ActiveRequest = { uri: string; afterLedger: number };
+export type ActiveRequest = { uri: string; afterLedger: number; seen?: true };
+const requestKey = (recipient: string) => `${prefix}request:${recipient}`;
 
 export function activeRequest(recipient: string) {
-  const saved = read<ActiveRequest>(`${prefix}request:${recipient}`);
+  const saved = read<ActiveRequest>(requestKey(recipient));
   if (!saved) return;
   try {
     if (Number.isSafeInteger(saved.afterLedger) && saved.afterLedger > 0 && saved.afterLedger < 2 ** 31 &&
@@ -105,10 +106,54 @@ export function activeRequest(recipient: string) {
   }
 }
 
-export function saveRequest(recipient: string, request?: ActiveRequest) {
-  const key = `${prefix}request:${recipient}`;
-  if (request) write(key, request);
-  else storage().removeItem(key);
+export function watchRequest(recipient: string, update: (request?: ActiveRequest) => void) {
+  const sync = () => update(activeRequest(recipient));
+  const changed = (event: StorageEvent) => {
+    if (event.key === null || event.key === requestKey(recipient)) sync();
+  };
+  window.addEventListener('storage', changed);
+  window.addEventListener('pageshow', sync);
+  sync();
+  return () => {
+    window.removeEventListener('storage', changed);
+    window.removeEventListener('pageshow', sync);
+  };
+}
+
+// Lock only the storage update. A late history read must never replace a
+// newer request, even when the new one uses the same amount and memo.
+function updateRequest(
+  recipient: string, expected: ActiveRequest | undefined, change: (key: string, seen: boolean) => void,
+) {
+  ensure(navigator.locks, 'Use a browser with Web Locks support to continue.');
+  const key = requestKey(recipient);
+  return navigator.locks.request(key, () => {
+    const current = activeRequest(recipient);
+    ensure(current?.uri === expected?.uri && current?.afterLedger === expected?.afterLedger,
+      'The payment request changed in another tab. Check the current details.');
+    change(key, Boolean(current?.seen));
+  });
+}
+
+export function saveRequest(recipient: string, request: ActiveRequest) {
+  return updateRequest(recipient, undefined, key => write(key, request));
+}
+
+export function clearRequest(recipient: string, request: ActiveRequest, matched: boolean) {
+  return updateRequest(recipient, request, (key, seen) => {
+    ensure(seen === matched, 'The deposit history changed. Check the payment before editing this request.');
+    storage().removeItem(key);
+  });
+}
+
+// A local observation can suppress a second request for payment. Only a
+// fresh, verified Horizon response can establish a match in the UI.
+export function checkRequestHistory(recipient: string, request: ActiveRequest, matched: boolean) {
+  return updateRequest(recipient, request, (key, seen) => {
+    ensure(matched || !seen,
+      'A previous match is missing from this history. Check Stellar again before requesting another payment.');
+    if (matched && !seen) write(key, { ...request, seen: true });
+  });
 }
 
 export type Stored = {
