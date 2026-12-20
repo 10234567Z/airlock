@@ -55,12 +55,13 @@ export async function classic(id: string) {
 
 export async function checkDestination(id: string, amount: bigint) {
   ensure(id !== issuer, 'Choose a receiving account. Sending to the issuer would redeem USDC.');
-  const { account, line } = await classic(id);
+  const { account, line, ledger } = await classic(id);
   ensure(account, 'This address has no account on Stellar Testnet.');
   ensure(line, 'This account needs a Circle USDC trustline on Stellar Testnet.');
   ensure(line.flags & 1, 'The receiving account is not authorized for USDC.');
   const buying = line.ext.type === 'v1' ? line.ext.v1.liabilities.buying : 0n;
   ensure(line.limit - line.balance - buying >= amount, 'The receiving trustline has insufficient capacity.');
+  return ledger;
 }
 
 export async function walletBalance(id: string) {
