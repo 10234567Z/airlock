@@ -62,9 +62,12 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
 3. Review the filled form. You can also paste a request into **Recipient
    address**, scan its QR or enter another Testnet recipient manually.
    Requests are unsigned. Verify the address, amount and memo type with the
-   recipient. Select **Edit details** to change an import. Choose a delivery
-   window, select **Prepare transfer**, review the locked instructions and
-   approve with your passkey. Preparation starts the ledger countdown.
+   recipient. Select **Edit details** to change an import. If the same wallet
+   has a transfer with these details in this browser, **Open saved transfer**
+   to check its status. Choose **Use details again** only for an intentional
+   repeat. Choose a delivery window, select **Prepare transfer**, review the
+   locked instructions and approve with your passkey. Preparation starts the
+   ledger countdown.
 4. Save the **transfer QR** or copy its code. This is different from the
    recipient's payment request. Anyone with the transfer code can see the
    details and submit the approved transactions.
@@ -153,9 +156,10 @@ on ports 5273 and 5274. It recovers the wallet after erasing the test profile's
 app data and fee key, closes a tab after an exchange and deposits the retained
 USDC. It checks that two tabs and an interrupted confirmation produce only one
 deposit for the next purchase. It extends storage and verifies the fee, new
-expiry and unchanged wallet and balance records. It stops the wallet, checks
-that HTTP connections fail, then verifies the memo, destination balance,
-returns and released reserves.
+expiry and unchanged wallet and balance records. Two tabs then try to prepare
+the same request. Both must open the same transfer with a single setup
+transaction. The test stops the wallet, checks that HTTP connections fail,
+then verifies the memo, destination balance, returns and released reserves.
 Chromium provides a virtual WebAuthn authenticator and camera. The camera
 input comes from the wallet's QR; funding, exchange quotes, transactions and
 ledger reads use public Testnet services. Physical passkeys and cameras have
@@ -163,8 +167,10 @@ not been tested. Screenshots stay in `test-results/`.
 
 Both payment tests publish the receiving account’s memo requirement and
 check it with the Stellar SDK. They compare the reviewed price limit with the
-exchange operation and actual XLM spent. Append `--minimum` after the site URL in
-`test:hosted` to send the smallest possible amount, `0.0000001` USDC.
+exchange operation and actual XLM spent. The hosted test reopens a paid
+request and verifies that the sender can inspect the original receipt without
+a second deposit. Append `--minimum` after the site URL in `test:hosted` to
+send the smallest possible amount, `0.0000001` USDC.
 
 To run the shutdown test across browsers, install Firefox with
 `npx playwright-core install firefox` and run `npm run test:live -- --firefox-relay`.

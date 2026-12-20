@@ -89,6 +89,14 @@ with the exact destination, amount, asset, memo type and value. Any sender
 can fulfill the request. Previously shared copies remain usable; recipients
 should allocate a distinct memo to each request.
 
+Opening a saved request can start another payment. The sending browser looks
+for transfers from this wallet with the same recipient, amount, memo type and
+exact memo value. If there is a match, it checks the latest transfer on Stellar
+and offers a link to it before suggesting a deposit or preparing a new account.
+Preparation takes the same fee-account lock as deposits and checks the journal
+again. **Use details again** applies only to the current draft. Other devices,
+different browser profiles and cleared site data are outside this check.
+
 ## Adding USDC
 
 The browser gets a direct, strict-receive quote from Stellar for any shortfall
