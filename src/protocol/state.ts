@@ -6,7 +6,7 @@ import { history, type Event } from './history.ts';
 import { baseSequence, instructions } from './instructions.ts';
 import { verifyLock } from './lock.ts';
 
-export type Phase = 'prepared' | 'ready' | 'waiting' | 'returnable' | 'delivered' | 'returned' | 'expired';
+export type Phase = 'prepared' | 'ready' | 'waiting' | 'returnable' | 'delivered' | 'returned' | 'expired' | 'unfunded';
 export type Action = 'deliver' | 'return' | 'close';
 export type Snapshot = {
   ledger: number;
@@ -33,11 +33,14 @@ export async function inspect(p: Plan, receipts = true): Promise<Snapshot> {
   else if (receipts) events = await history(p).catch(() => []);
   const success = (kind: Event['kind']) => events.some(e => e.kind === kind && !e.failure);
   const outcome = success('payment') ? 'delivered' : success('return') ? 'returned' : undefined;
+  const failedBeforeFunding = !outcome && !success('fund') && success('setup') &&
+    events.some(e => e.failure && e.kind === 'payment');
 
   if (!account) {
     ensure(success('setup') && success('close'),
       'No matching transfer found. Check the code or retry after Horizon catches up.');
-    return { phase: outcome ?? 'expired', ledger, events, held: 0n, closed: true };
+    ensure(outcome || !success('fund'), 'No matching settlement found for this funded transfer.');
+    return { phase: outcome ?? (failedBeforeFunding ? 'unfunded' : 'expired'), ledger, events, held: 0n, closed: true };
   }
   ensure(line, 'The transfer is missing its USDC trustline.');
   const authorized = verifyLock(p, account, line);
@@ -45,9 +48,14 @@ export async function inspect(p: Plan, receipts = true): Promise<Snapshot> {
   const { payment, returns, closes } = instructions(p);
   const canRun = (tx: Transaction) => eligible(tx, account.seqNum, ledger) && authorized(tx);
   if (line.balance === 0n) {
+    ensure(changed || (!outcome && !success('fund')), 'Waiting for the latest Stellar ledger.');
     if (!changed && ledger < p.cutoff) return { ...state, phase: 'prepared' };
-    ensure(!changed || outcome, 'Waiting for Stellar Horizon to index the settlement.');
-    const phase = outcome ?? 'expired';
+    // A payment submitted before funding can be included and fail, spending
+    // its signer. Wait for the exact sequence before offering cleanup.
+    const failedEmpty = !success('fund') && success('setup') &&
+      events.some(e => e.failure && e.sequence === String(account.seqNum));
+    ensure(!changed || outcome || failedEmpty, 'Waiting for Stellar Horizon to index the settlement.');
+    const phase = outcome ?? (failedBeforeFunding ? 'unfunded' : 'expired');
     const attempt = closes.findIndex(canRun);
     return attempt < 0 ? { ...state, phase } : { ...state, phase, action: 'close', attempt };
   }

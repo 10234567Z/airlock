@@ -3,8 +3,8 @@ import { randomInt } from 'node:crypto';
 import { classic, walletBalance } from '../../src/stellar/network.ts';
 import { incoming } from '../../src/stellar/incoming.ts';
 import { cameraFile, device, launch, output, screenshot, service } from './devices.mjs';
-import { createWallet, prepare, request } from './wallet.mjs';
-import { fillLine, restrictedReceiver, settle, sponsored } from './checks.mjs';
+import { createWallet, prepare, prepareDraft, request } from './wallet.mjs';
+import { fillLine, releaseEmpty, restrictedReceiver, settle, sponsored, submitEmpty } from './checks.mjs';
 
 // Opt-in only. Every balance and outcome comes from public Testnet.
 const units = () => BigInt(randomInt(100_000, 1_000_000));
@@ -36,6 +36,9 @@ try {
   await sender.getByText(/Request imported/).waitFor();
   assert.equal(await sender.getByLabel('Deposit memo').inputValue(), payment.memo.value);
 
+  await prepareDraft(sender, payment, 60, 'unfunded');
+  const empty = await submitEmpty(sender, limited);
+  assert.equal(await walletBalance(id), total);
   const decline = await prepare(sender, {
     amount: failed, recipient: limited.id, memo: { type: 'text', value: crypto.randomUUID().slice(0, 20) },
   }, 12, 'failed');
@@ -71,6 +74,7 @@ try {
   await screenshot(receiver, 'matched-request');
   await settle(courier, decline, 'failed', limited);
   await settle(courier, timeout, 'timeout', limited);
+  await releaseEmpty(courier, empty);
   assert.equal(await walletBalance(id), total - amount);
   assert.equal(sponsored((await classic(delivery.plan.sponsor)).account), 0);
   assert.deepEqual(walletCalls, []);

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { Operation } from '@stellar/stellar-sdk';
+import { decode } from '../../src/core/code.ts';
+import { settlement } from '../../src/protocol/history.ts';
 import { instructions } from '../../src/protocol/instructions.ts';
 import { inspect } from '../../src/protocol/state.ts';
 import { classic, usdc } from '../../src/stellar/network.ts';
@@ -21,6 +23,37 @@ export async function expectFailure(payer, inner, code, included = false) {
     console.log('Stellar:', error.code, included ? error.hash : '(rejected before inclusion)');
     return true;
   });
+}
+
+// An interrupted sender may have saved the code without approving funding.
+// Read only that public record from this fresh test profile.
+export async function submitEmpty(page, payer) {
+  const code = await page.evaluate(() => {
+    const id = location.hash.slice('#transfer/'.length);
+    return JSON.parse(localStorage.getItem(`airlock:testnet:transfer:${id}`)).code;
+  });
+  const plan = decode(code);
+  assert.equal((await classic(plan.transit)).line.balance, 0n);
+  await expectFailure(payer, instructions(plan).payment, 'paymentUnderfunded', true);
+  await heading(page, 'Unfunded');
+  assert.equal(await page.getByRole('button', { name: 'Approve with passkey' }).count(), 0);
+  return code;
+}
+
+export async function releaseEmpty(page, code) {
+  await page.getByRole('link', { name: 'Relay', exact: true }).click();
+  await page.getByLabel('Transfer code').fill(code);
+  await click(page, 'Verify transfer');
+  await heading(page, 'Unfunded');
+  await click(page, 'Release reserve');
+  await page.getByText('Transfer account closed. Reserve released.', { exact: true }).waitFor();
+  const plan = decode(code);
+  const state = await inspect(plan);
+  assert.equal(state.closed, true);
+  assert.equal(state.phase, 'unfunded');
+  assert.ok(!state.events.some(e => e.kind === 'fund'));
+  assert.throws(() => settlement(plan, state.events), /Could not verify/);
+  console.log('Unfunded transfer closed', state.events.at(-1).hash);
 }
 
 // Change the test's own receiving account after approval. Send the exact

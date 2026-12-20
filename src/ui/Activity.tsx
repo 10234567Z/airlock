@@ -10,6 +10,7 @@ import { useLive } from './hooks.ts';
 export const status: Record<Phase, string> = {
   prepared: 'Awaiting approval', ready: 'Ready to deliver', waiting: 'Waiting for expiry',
   returnable: 'Ready to return', delivered: 'Delivered', returned: 'Returned', expired: 'Expired',
+  unfunded: 'Unfunded',
 };
 
 function ActivityRow({ plan, date }: { plan: Plan; date: number }) {

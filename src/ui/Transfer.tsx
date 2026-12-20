@@ -20,6 +20,7 @@ const guidance: Record<Phase, string> = {
   delivered: 'Stellar confirmed the classic payment. A third party may take longer to credit its own records.',
   returned: 'Stellar confirmed the return to the original passkey wallet.',
   expired: 'The approval window closed without a funded transfer. No USDC was sent.',
+  unfunded: 'Delivery was attempted before funding. No USDC was sent. Prepare a new transfer to continue.',
 };
 
 type Props = {
@@ -83,7 +84,9 @@ export function Transfer({ id, payer, sender, approve }: Props) {
           {data.closed || ['delivered', 'returned'].includes(phase) ?
             <div class="note row"><CircleCheck size={21} />{guidance[phase]}</div> :
             <p>{guidance[phase]}</p>}
-          {!data.closed && !['delivered', 'returned'].includes(phase) && <Ledger state={data} plan={plan} />}
+          {!data.closed && !['delivered', 'returned', 'unfunded'].includes(phase) && <Ledger state={data} plan={plan} />}
+          {phase === 'unfunded' && !data.closed && !action &&
+            <p class="small">Waiting for the setup window to close before releasing the reserve.</p>}
           {phase === 'prepared' && !canSign && <div class="note">
             {approve ? 'Too close to expiry to approve. Prepare a new transfer.' : 'Only the original wallet can fund this transfer.'}
           </div>}

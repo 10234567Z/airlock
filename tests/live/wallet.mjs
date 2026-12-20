@@ -73,8 +73,9 @@ export async function request(receiver, amount) {
   return { filename, payment, url };
 }
 
-export async function prepare(page, payment, ledgers, name, requestImage) {
+export async function prepareDraft(page, payment, ledgers, name, requestImage) {
   await page.getByRole('link', { name: 'Wallet', exact: true }).click();
+  await page.locator('nav a[aria-current="page"][href="#"]').waitFor();
   if (requestImage) {
     await click(page, 'Scan request');
     await page.locator('input[type="file"]').setInputFiles(requestImage);
@@ -92,6 +93,10 @@ export async function prepare(page, payment, ledgers, name, requestImage) {
   await click(page, 'Prepare transfer');
   await heading(page, 'Awaiting approval');
   await screenshot(page, `${name}-review`);
+}
+
+export async function prepare(page, payment, ledgers, name, requestImage) {
+  await prepareDraft(page, payment, ledgers, name, requestImage);
   await click(page, 'Approve with passkey');
   await heading(page, 'Ready to deliver');
   await screenshot(page, `${name}-ready`);
