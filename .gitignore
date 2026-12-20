@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+.state/
+test-results/
+.env*
+*.log
+*.pem
+*.key
+.DS_Store
