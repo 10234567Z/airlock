@@ -3,6 +3,7 @@ import { findTransfer, remember } from '../browser/journal.ts';
 import type { Plan } from '../core/code.ts';
 import { decimal } from '../core/values.ts';
 import { settlement } from '../protocol/history.ts';
+import { setupWidth } from '../protocol/instructions.ts';
 import { relay } from '../protocol/relay.ts';
 import { inspect, nextInstruction, type Phase, type Snapshot } from '../protocol/state.ts';
 import { bump, type Payer, type Progress } from '../stellar/submit.ts';
@@ -97,8 +98,10 @@ export function Transfer({ id, payer, sender, approve }: Props) {
             <div class="note row"><CircleCheck size={21} />{guidance[phase]}</div> :
             <p>{guidance[phase]}</p>}
           {!data.closed && !['delivered', 'returned', 'unfunded'].includes(phase) && <Ledger state={data} plan={plan} />}
-          {phase === 'unfunded' && !data.closed && !action &&
-            <p class="small">Waiting for the setup window to close before releasing the reserve.</p>}
+          {['unfunded', 'delivered', 'returned', 'expired'].includes(phase) && !data.closed && !action &&
+            <p class="small">{data.ledger < plan.born + setupWidth
+              ? `Release the XLM reserve from ledger #${plan.born + setupWidth}. You can return here from Activity.`
+              : 'The account is empty. No reserve release is currently authorized.'}</p>}
           {phase === 'prepared' && !canSign && <div class="note">
             {approve ? 'Too close to expiry to approve. Prepare a new transfer.' : 'Only the original wallet can fund this transfer.'}
           </div>}

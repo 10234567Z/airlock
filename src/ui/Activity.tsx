@@ -23,6 +23,8 @@ function ActivityRow({ plan, date }: { plan: Plan; date: number }) {
         {date > 0 && <time dateTime={new Date(date).toISOString()}>{new Date(date).toLocaleDateString(undefined,
           { month: 'short', day: 'numeric' })}</time>}
       </div>
+      {data && !data.closed && ['delivered', 'returned', 'expired', 'unfunded'].includes(data.phase) &&
+        <span class="hint">XLM reserve pending release</span>}
     </div>
     <span class={`tag ${data?.phase ?? ''}`} title={error}>{data ? status[data.phase] :
       error ? 'Check status' : 'Checking'}</span>
