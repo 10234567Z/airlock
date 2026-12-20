@@ -27,6 +27,39 @@ function observe(context) {
   });
 }
 
+async function checkPayers(page) {
+  const keys = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const open = indexedDB.open('airlock-testnet', 1);
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    try {
+      return await Promise.all(['wallet', 'relay'].map(async role => {
+        const { privateKey, publicKey } = await new Promise((resolve, reject) => {
+          const lookup = db.transaction('payers').objectStore('payers').get(role);
+          lookup.onsuccess = () => resolve(lookup.result);
+          lookup.onerror = () => reject(lookup.error);
+        });
+        return {
+          algorithm: privateKey.algorithm.name, usages: privateKey.usages, extractable: privateKey.extractable,
+          id: Array.from(new Uint8Array(await crypto.subtle.exportKey('raw', publicKey))),
+        };
+      }));
+    } finally {
+      db.close();
+    }
+  });
+  for (const key of keys) {
+    assert.equal(key.algorithm, 'Ed25519');
+    assert.equal(key.extractable, false);
+    assert.deepEqual(key.usages, ['sign']);
+    assert.equal(key.id.length, 32);
+  }
+  assert.notDeepEqual(keys[0].id, keys[1].id);
+  return keys.map(key => key.id);
+}
+
 try {
   const context = await browser.newContext();
   observe(context);
@@ -88,6 +121,7 @@ try {
   await courier.goto(relay.href);
   await heading(courier, 'Transfer relay');
   await courier.locator('.network.online').waitFor();
+  const payers = await checkPayers(courier);
   await screenshot(courier, 'site-relay');
   await context.grantPermissions([], { origin: relay.origin });
   await click(courier, 'Scan QR');
@@ -128,6 +162,7 @@ try {
   await heading(courier, 'Delivered');
   await wallet.reload();
   await wallet.getByRole('button', { name: 'Use existing passkey' }).waitFor();
+  assert.deepEqual(await checkPayers(wallet), payers);
   await courier.goto(`${relay.href}#transfer/missing`);
   await heading(courier, 'Airlock could not open this view');
   await click(courier, 'Return home');
