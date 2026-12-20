@@ -1,4 +1,4 @@
-import { rpc, type Transaction } from '@stellar/stellar-sdk';
+import { rpc, type Transaction, type xdr } from '@stellar/stellar-sdk';
 import type { Plan } from '../core/code.ts';
 import { ensure, hex } from '../core/values.ts';
 import { checkDestination, server } from '../stellar/network.ts';
@@ -12,11 +12,25 @@ async function preflightReturn(tx: Transaction) {
     throw new Error(`Return could not be verified. No attempt used. ${simulation.error.split('\n')[0]}`);
   }
   ensure(rpc.Api.isSimulationSuccess(simulation), 'Could not validate the return on Testnet.');
-  const required = simulation.transactionData.build();
+  checkReturnBudget(tx, simulation.transactionData.build());
+}
+
+export function checkReturnBudget(tx: Transaction, required: xdr.SorobanTransactionData) {
   const envelope = tx.toEnvelope();
   ensure(envelope.type === 'envelopeTypeTx' && envelope.v1.tx.ext.type === 'sorobanData',
     'Invalid return envelope.');
   const fixed = envelope.v1.tx.ext.sorobanData;
+  // A sealed return cannot add a restoration, key or write permission.
+  ensure(required.ext.type === 'v0' || !required.ext.resourceExt.archivedSorobanEntries.length,
+    'A ledger entry needs restoration before returning USDC. No attempt used.');
+  const { readOnly, readWrite } = fixed.resources.footprint;
+  const needed = required.resources.footprint;
+  const id = (key: xdr.LedgerKey) => key.toXDR('base64');
+  const writable = new Set(readWrite.map(id));
+  const readable = new Set([...writable, ...readOnly.map(id)]);
+  ensure(needed.readOnly.every(key => readable.has(id(key))) &&
+    needed.readWrite.every(key => writable.has(id(key))),
+  'The network requires different ledger permissions for this return. No attempt used.');
   ensure(required.resources.instructions <= fixed.resources.instructions &&
     required.resources.diskReadBytes <= fixed.resources.diskReadBytes &&
     required.resources.writeBytes <= fixed.resources.writeBytes &&
