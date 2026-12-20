@@ -1,0 +1,43 @@
+.connect {
+  display: grid;
+  grid-template-columns: 49% 51%;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  overflow: hidden;
+  margin: auto;
+  width: min(100%, 1000px);
+  box-shadow: 0 20px 52px #182f2109, 0 3px 7px #182f2104;
+}
+.art {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: radial-gradient(ellipse at 32% 27%, #24654e, #113f35 55%, #0c342c);
+  color: white;
+  padding-top: 28px;
+  overflow: hidden;
+}
+.aperture { width: 100%; mask-image: linear-gradient(transparent, black 12% 92%, transparent); }
+.art-copy { margin: 20px auto 49px; width: 80%; }
+.art-copy h2 { font-size: clamp(22px, 2.4vw, 28px); }
+.art-copy p { color: #c7ded5; font-size: 14px; max-width: 370px; }
+.connect-copy { align-self: center; padding: clamp(34px, 5vw, 65px); }
+.connect-copy .eyebrow { color: var(--green); }
+.connect-copy h1 { font-size: clamp(35px, 4.3vw, 49px); line-height: 1.08; letter-spacing: -.052em; }
+.connect-copy .btn { gap: 11px; min-height: 52px; }
+.connect-copy .btn:not(.secondary) svg:last-child { margin-left: auto; }
+.connect-copy .small { text-align: center; }
+.connect-copy .small a { display: inline-flex; align-items: center; white-space: nowrap; }
+@media (max-width: 760px) {
+  .connect { grid-template-columns: 1fr; max-width: 495px; border-radius: 20px; }
+  .art { order: 2; display: grid; grid-template-columns: 34% 66%; padding: 14px 0; align-items: center; }
+  .art-copy { margin: 0; padding: 4px 14px 4px 0; width: auto; }
+  .art-copy h2 { font-size: 17px; }
+  .art-copy p { font-size: 12px; }
+  .connect-copy { padding: 28px 22px; }
+  .connect-copy h1 { font-size: clamp(32px, 8.8vw, 41px); }
+  .connect-copy > .stack:first-child { gap: 15px; }
+  .connect-copy .btn { min-height: 48px; }
+  .aperture { width: 130%; margin-left: -15%; }
+}
