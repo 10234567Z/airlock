@@ -18,6 +18,32 @@ async function read(path) {
   return res.json();
 }
 
+// Compare the signed instructions with Horizon's record of the USDC that
+// actually moved. A contract call's transaction source can differ from the
+// debited wallet, and a fee bump can have a separate fee payer.
+async function verifyMovement(plan, { kind, hash }) {
+  const { records } = (await read(`transactions/${hash}/operations`))._embedded;
+  assert.equal(records.length, 1);
+  const [op] = records;
+  const funding = kind === 'fund';
+  const payment = kind === 'payment';
+  assert.ok(funding || payment || kind === 'return');
+  assert.equal(op.transaction_hash, hash);
+  assert.equal(op.transaction_successful, true);
+  assert.equal(op.source_account, funding ? plan.sponsor : plan.transit);
+  assert.equal(op.type, payment ? 'payment' : 'invoke_host_function');
+  const changes = payment ? [op] : op.asset_balance_changes;
+  assert.equal(changes.length, 1);
+  const [change] = changes;
+  assert.equal(change.type, payment ? 'payment' : 'transfer');
+  assert.equal(change.from, funding ? plan.wallet : plan.transit);
+  assert.equal(change.to, payment ? plan.recipient : funding ? plan.transit : plan.wallet);
+  assert.equal(change.asset_issuer, issuer);
+  assert.equal(change.asset_code, 'USDC');
+  assert.equal(amountOf(change.amount), plan.amount);
+  return op.id;
+}
+
 await checkNetwork();
 const records = JSON.parse(await readFile(new URL('../docs/receipts.json', import.meta.url), 'utf8'));
 for (const { code, outcome, settlement, failures = [], approvalOrigin, relayPayer, memoPublication } of records) {
@@ -51,23 +77,15 @@ for (const { code, outcome, settlement, failures = [], approvalOrigin, relayPaye
     await assert.rejects(confirmation(event.hash),
       error => error instanceof SubmissionError && error.included && error.code === event.failure);
   }
+  const [, operationId] = await Promise.all([verifyMovement(plan, fund), verifyMovement(plan, result)]);
   if (delivered) {
     if (memoPublication) await verifyRequirement(plan, memoPublication);
     const tx = await read(`transactions/${settlement}`);
     assert.equal(tx.memo_type, plan.memo.type);
     assert.equal(tx.memo, plan.memo.value);
     if (tx.memo_type === 'text') assert.equal(tx.memo_bytes, Buffer.from(plan.memo.value).toString('base64'));
-    const { records: operations } = (await read(`transactions/${settlement}/operations`))._embedded;
-    assert.equal(operations.length, 1);
-    const [op] = operations;
-    assert.equal(op.type, 'payment');
-    assert.equal(op.from, plan.transit);
-    assert.equal(op.to, plan.recipient);
-    assert.equal(op.asset_issuer, issuer);
-    assert.equal(op.asset_code, 'USDC');
-    assert.equal(amountOf(op.amount), plan.amount);
-    assert.ok((await requestedPayments(plan, result.ledger - 1)).some(item => item.id === op.id));
-    assert.ok(!(await requestedPayments(plan, result.ledger)).some(item => item.id === op.id));
+    assert.ok((await requestedPayments(plan, result.ledger - 1)).some(item => item.id === operationId));
+    assert.ok(!(await requestedPayments(plan, result.ledger)).some(item => item.id === operationId));
   }
   console.log(outcome, decimal(plan.amount), 'USDC', `${horizon}/transactions/${settlement}`,
     `\n  Verified passkey approval from ${approvalOrigin}`);
