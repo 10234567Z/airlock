@@ -7,7 +7,7 @@ import { relay } from '../protocol/relay.ts';
 import { inspect, nextInstruction, type Phase, type Snapshot } from '../protocol/state.ts';
 import { bump, type Payer, type Progress } from '../stellar/submit.ts';
 import { status } from './Activity.tsx';
-import { Alert, Busy } from './common.tsx';
+import { Alert, Busy, CopyButton } from './common.tsx';
 import { useLive, useTask } from './hooks.ts';
 import { QR } from './QR.tsx';
 import { Instructions, Receipt } from './Receipt.tsx';
@@ -101,6 +101,11 @@ export function Transfer({ id, payer, sender, approve }: Props) {
               <><Fingerprint size={19} />Approve with passkey</> : <>{button}<ArrowUpRight size={17} /></>}
           </button>}
           {action && <p class="hint">This device pays up to {decimal(BigInt(bump(payer, nextInstruction(plan, data)).fee))} Testnet XLM in fees.</p>}
+          {(phase === 'delivered' || phase === 'returned') && <div class="stack tight">
+            <CopyButton title="Copy receipt link" label="Copy receipt link"
+              value={new URL(`${sender ? peer : ''}#receipt/${code}`, location.href).href} />
+            <p class="hint">Shares the amount, memo, addresses and public transactions.</p>
+          </div>}
         </>}
         <Alert text={job.error} />
         {share && <>

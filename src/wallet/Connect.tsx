@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUpRight, Fingerprint, KeyRound, ShieldCheck } from 'lucide-preact';
 import { useState } from 'preact/hooks';
+import receipts from '../../docs/receipts.json' with { type: 'json' };
 import { clearRegistration, pending, saveRegistration, saveWallet } from '../browser/journal.ts';
 import { recover, register } from '../browser/passkey.ts';
 import { activate } from '../stellar/payer.ts';
@@ -67,8 +68,10 @@ export function Connect({ payer, error, connected }: {
         {job.busy && <Busy step={job.step} />}
         <Alert text={error || job.error || (!supported ? 'This browser does not support passkeys.' : '')} />
       </div>
-      <p class="small">Already have a transfer code?{' '}
-        <a class="link" href={peer} target="_blank" rel="noreferrer">Open relay <ArrowUpRight size={14} /></a>
+      <p class="small">
+        <a class="link" href={`${peer}#receipt/${receipts[0]!.code}`} target="_blank" rel="noreferrer">
+          View a Testnet payment receipt <ArrowUpRight size={14} />
+        </a>
       </p>
     </div>
   </section>;
