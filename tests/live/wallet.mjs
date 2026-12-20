@@ -2,8 +2,33 @@ import assert from 'node:assert/strict';
 import { decode } from '../../src/core/code.ts';
 import { amountOf, decimal } from '../../src/core/values.ts';
 import { parseRequest, requestCode } from '../../src/core/request.ts';
-import { classic, walletBalance } from '../../src/stellar/network.ts';
+import { classic, horizon, issuer, walletBalance } from '../../src/stellar/network.ts';
 import { click, heading, output, screenshot } from './devices.mjs';
+
+async function quotedXlm(modal, label) {
+  const cost = await modal.getByText(label, { exact: true }).locator('..').locator('strong').innerText();
+  assert.match(cost, / XLM$/);
+  return amountOf(cost.slice(0, -4));
+}
+
+// A fresh fee account buys the full deposit. Compare the displayed maximum
+// with both the signed operation and the XLM actually spent on Stellar.
+async function checkExchange(url, total, maximum) {
+  assert.ok(url.startsWith(`${horizon}/transactions/`));
+  const response = await fetch(`${url}/operations`, { signal: AbortSignal.timeout(15_000) });
+  assert.equal(response.status, 200);
+  const { records } = (await response.json())._embedded;
+  const exchange = records.find(op => op.type === 'path_payment_strict_receive');
+  assert.ok(exchange?.transaction_successful);
+  assert.equal(exchange.source_asset_type, 'native');
+  assert.equal(exchange.asset_code, 'USDC');
+  assert.equal(exchange.asset_issuer, issuer);
+  assert.equal(exchange.from, exchange.to);
+  assert.deepEqual(exchange.path, []);
+  assert.equal(amountOf(exchange.amount), total);
+  assert.equal(amountOf(exchange.source_max), maximum);
+  assert.ok(amountOf(exchange.source_amount) <= maximum);
+}
 
 export async function createWallet(page, total) {
   const initial = new URL(page.url());
@@ -56,6 +81,9 @@ export async function createWallet(page, total) {
   }
   await click(modal, 'Review deposit');
   await modal.getByText('Deposit amount').locator('..').getByText(`${decimal(total)} USDC`).waitFor();
+  const price = await quotedXlm(modal, 'Quoted cost');
+  const maximum = await quotedXlm(modal, 'Maximum cost');
+  assert.ok(maximum >= price && maximum * 100n <= price * 101n);
   await click(modal, 'Confirm deposit');
   await heading(modal, 'USDC added');
   await screenshot(page, 'deposit');
@@ -64,6 +92,7 @@ export async function createWallet(page, total) {
   await click(modal, 'Done');
   await page.locator('[data-balance]').filter({ hasText: decimal(total) }).waitFor();
   assert.equal(await walletBalance(id), total);
+  await checkExchange(receipts[0], total, maximum);
   return id;
 }
 

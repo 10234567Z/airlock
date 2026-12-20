@@ -139,6 +139,10 @@ input comes from the wallet's QR; funding, exchange quotes, transactions and
 ledger reads use public Testnet services. Physical passkeys and cameras have
 not been tested. Screenshots stay in `test-results/`.
 
+Both payment tests compare the reviewed price limit with the exchange
+operation and actual XLM spent. Append `--minimum` after the site URL in
+`test:hosted` to send the smallest possible amount, `0.0000001` USDC.
+
 To run the shutdown test across browsers, install Firefox with
 `npx playwright-core install firefox` and run `npm run test:live -- --firefox-relay`.
 Chromium creates and approves the transfers. After the wallet server stops,

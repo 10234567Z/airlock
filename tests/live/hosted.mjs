@@ -14,7 +14,7 @@ const site = new URL(process.argv[2]);
 assert.ok(site.pathname.endsWith('/') && !site.hash && !site.search && !site.username && !site.password);
 assert.ok(site.protocol === 'https:' || (site.protocol === 'http:' && site.hostname === 'localhost'));
 const relay = new URL('relay/', site);
-const amount = BigInt(randomInt(100_000, 1_000_000));
+const amount = process.argv.includes('--minimum') ? 1n : BigInt(randomInt(100_000, 1_000_000));
 const memo = `00-${randomUUID().slice(0, 7)} / café+%`;
 const browsers = [];
 const errors = [];
