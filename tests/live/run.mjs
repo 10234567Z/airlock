@@ -3,6 +3,7 @@ import { randomInt } from 'node:crypto';
 import { classic, walletBalance } from '../../src/stellar/network.ts';
 import { incoming } from '../../src/stellar/incoming.ts';
 import { cameraFile, device, launch, output, screenshot, service } from './devices.mjs';
+import { interruptedDeposit } from './interruption.mjs';
 import { createWallet, prepare, prepareDraft, request } from './wallet.mjs';
 import { fillLine, releaseEmpty, restrictedReceiver, settle, sponsored, submitEmpty } from './checks.mjs';
 
@@ -29,8 +30,9 @@ try {
   const receiver = await device(browser, relay.origin);
   pages.push(sender, receiver);
   const [id, { payment, filename, url }, limited] = await Promise.all([
-    createWallet(sender, total), request(receiver, amount), restrictedReceiver(),
+    createWallet(sender, amount + failed), request(receiver, amount), restrictedReceiver(),
   ]);
+  await interruptedDeposit(sender, id, expired);
   assert.equal(new URL(url).origin, wallet.origin);
   await sender.goto(url);
   await sender.getByText(/Request imported/).waitFor();
