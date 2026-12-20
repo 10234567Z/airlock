@@ -6,7 +6,7 @@ import { payerBusy } from '../browser/payerLock.ts';
 import { parseRequest } from '../core/request.ts';
 import { amountOf, checkAccount, decimal, ensure, stellarMemo, type DepositMemo } from '../core/values.ts';
 import { seal, setupCost } from '../protocol/lock.ts';
-import { Alert, Busy } from '../ui/common.tsx';
+import { Alert, Busy, MemoBytes } from '../ui/common.tsx';
 import { AmountField, MemoField } from '../ui/Fields.tsx';
 import { useTask } from '../ui/hooks.ts';
 import { Scan } from '../ui/QR.tsx';
@@ -133,6 +133,7 @@ export function NewTransfer({ wallet, payer, status, reserve, request, setDeposi
         </div>
         <MemoField memo={memo} set={setMemo} />
       </fieldset>
+      {imported && <MemoBytes memo={memo} />}
       <fieldset class="stack" disabled={job.busy}>
         <div class="field">
           <label for="window" class="row"><Clock3 size={15} />Delivery window</label>

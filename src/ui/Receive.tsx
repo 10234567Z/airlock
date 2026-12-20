@@ -11,7 +11,7 @@ import { inbox, operationNumber, type PaymentRecord } from '../stellar/incoming.
 import { checkDestination, classic } from '../stellar/network.ts';
 import { activate } from '../stellar/payer.ts';
 import type { Payer } from '../stellar/submit.ts';
-import { Address, Alert, Busy, CopyButton, HashLink } from './common.tsx';
+import { Address, Alert, Busy, CopyButton, HashLink, MemoBytes } from './common.tsx';
 import { AmountField, MemoField } from './Fields.tsx';
 import { useLive, useTask } from './hooks.ts';
 import { QR } from './QR.tsx';
@@ -51,6 +51,7 @@ function Request({ id, walletURL, active, setActive, received, unavailable }: Re
           </div>
         </div>
       </div>
+      <MemoBytes memo={request.memo} />
       {unavailable ? <p class="small">Payment controls are hidden until the deposit history is available.</p> :
         !received && <Busy step="Checking for a matching deposit" />}
       {received && (received.length ? <div class="note stack tight" role="status">

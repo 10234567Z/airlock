@@ -5,7 +5,7 @@ import { decimal, hex } from '../core/values.ts';
 import type { Event } from '../protocol/history.ts';
 import { instructions } from '../protocol/instructions.ts';
 import type { Snapshot } from '../protocol/state.ts';
-import { Address, CopyButton, HashLink, short } from './common.tsx';
+import { Address, CopyButton, HashLink, MemoBytes, short } from './common.tsx';
 
 const names: Record<Event['kind'], string> = {
   setup: 'Lock instructions', fund: 'Fund transfer', payment: 'Deliver USDC',
@@ -34,7 +34,6 @@ export function Receipt({ events, hashes }: { events: Event[]; hashes: Stored['h
 
 export function Instructions({ plan, state }: { plan: Plan; state?: Snapshot }) {
   const { memo, wallet, recipient } = plan;
-  const bytes = memo.type === 'text' ? new TextEncoder().encode(memo.value) : undefined;
   const txs = instructions(plan);
   return <section class="panel stack">
     <div class="stack tight">
@@ -45,7 +44,7 @@ export function Instructions({ plan, state }: { plan: Plan; state?: Snapshot }) 
       <span class="label">Recipient</span><Address id={recipient} label="recipient" />
     </div>
     <div class="details">
-      <div><span>Memo {bytes ? 'text' : 'ID'}</span>
+      <div><span>Memo {memo.type === 'text' ? 'text' : 'ID'}</span>
         <div class="row">
           <strong class="memo" dir="auto">{memo.value}</strong>
           <CopyButton value={memo.value} title="Copy memo" />
@@ -60,11 +59,7 @@ export function Instructions({ plan, state }: { plan: Plan; state?: Snapshot }) 
     <details class="proof">
       <summary><LockKeyhole size={15} />Inspect on-chain instructions</summary>
       <div class="stack tight small">
-        {bytes && <>
-          Text memo · {bytes.length} UTF-8 {bytes.length === 1 ? 'byte' : 'bytes'}
-          <Address id={hex(bytes)} label="memo bytes" />
-          <p>Compare the hexadecimal bytes if characters look alike or your device cannot display them. A space is <code>20</code>.</p>
-        </>}
+        <MemoBytes memo={memo} inline />
         Transfer account<Address id={plan.transit} label="transfer account" />
         Reserve sponsor<Address id={plan.sponsor} label="sponsor" />
         <p>Stellar checks these inner transaction hashes. A fee payer can change the outer transaction fee only.</p>

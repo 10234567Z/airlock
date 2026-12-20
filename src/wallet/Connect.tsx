@@ -12,7 +12,7 @@ import { activate } from '../stellar/payer.ts';
 import type { Payer } from '../stellar/submit.ts';
 import { deploy, type Wallet } from '../stellar/wallet.ts';
 import { Aperture } from '../ui/Aperture.tsx';
-import { Alert, Busy } from '../ui/common.tsx';
+import { Alert, Busy, MemoBytes } from '../ui/common.tsx';
 import { message, useTask } from '../ui/hooks.ts';
 import { peer } from '../ui/Shell.tsx';
 
@@ -28,6 +28,7 @@ function RequestPreview({ uri }: { uri: string }) {
       </div>
       <code>{recipient}</code>
       <div>Memo {memo.type === 'id' ? 'ID' : 'text'}: <bdi>{memo.value}</bdi></div>
+      <MemoBytes memo={memo} />
       <span>This request is unsigned. Verify the details with the recipient before you approve.</span>
     </div>;
   } catch (error) {
