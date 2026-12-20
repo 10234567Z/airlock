@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { decode } from '../../src/core/code.ts';
 import { requestCode } from '../../src/core/request.ts';
-import { click, heading, launch, screenshot } from './devices.mjs';
+import { checkMemoBytes, click, heading, launch, screenshot } from './devices.mjs';
 
 // Point this at the root of a built site. All network checks are read-only.
 assert.ok(process.argv[2], 'Pass the site URL, including its final slash.');
@@ -83,6 +83,7 @@ try {
   await wallet.getByText(payment.memo.value, { exact: true }).waitFor();
   await wallet.getByText(payment.recipient, { exact: true }).waitFor();
   await screenshot(wallet, 'site-request', 320, 700);
+  await checkMemoBytes(wallet, payment.memo.value, 'preview-memo-bytes');
   await wallet.goto(`${site.href}#pay/${request}&amount=1`);
   await wallet.getByRole('alert').filter({ hasText: 'Cannot import' }).waitFor();
   assert.equal(await wallet.getByText(payment.recipient, { exact: true }).count(), 0);

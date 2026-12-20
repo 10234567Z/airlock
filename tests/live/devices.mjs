@@ -74,6 +74,19 @@ export async function screenshot(page, name, width = 1366, height = 920) {
   await page.setViewportSize(old);
 }
 
+export async function checkMemoBytes(page, text, name) {
+  const inspect = page.getByText('Inspect memo bytes', { exact: true });
+  const expected = Buffer.from(text, 'utf8').toString('hex');
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.bringToFront();
+  await inspect.click();
+  await page.getByText(expected, { exact: true }).waitFor();
+  await click(page, 'Copy memo bytes');
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected);
+  await screenshot(page, name, 320, 660);
+  await inspect.click();
+}
+
 // Chromium reads YUV4MPEG2 as a camera. The pixels are from the QR that
 // the running wallet rendered, never injected into the scanner or decoder.
 export async function cameraFile(page) {

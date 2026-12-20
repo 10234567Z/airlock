@@ -8,7 +8,7 @@ import { inbox, matches } from '../../src/stellar/incoming.ts';
 import { classic, walletBalance } from '../../src/stellar/network.ts';
 import { verifyRequirement } from '../requirement.mjs';
 import { lostConnection, saveBackup, watchBackup } from './backup.mjs';
-import { cameraFile, click, device, heading, launch, output, screenshot } from './devices.mjs';
+import { cameraFile, checkMemoBytes, click, device, heading, launch, output, screenshot } from './devices.mjs';
 import { checkedApproval, expireFunding } from './funding.mjs';
 import { checkPaidRequest } from './repeat.mjs';
 import { createWallet, prepareDraft, request } from './wallet.mjs';
@@ -45,6 +45,7 @@ try {
   await wallet.getByText(payment.recipient, { exact: true }).waitFor();
   await wallet.getByText(memo, { exact: true }).waitFor();
   const id = await createWallet(wallet, amount);
+  await checkMemoBytes(wallet, memo, 'imported-memo-bytes');
   await prepareDraft(wallet, payment, 60, 'hosted-payment', filename);
   const backup = await saveBackup(wallet, payment, `${output}/backup.png`);
   await screenshot(wallet, 'backup-before-approval', 320, 660);

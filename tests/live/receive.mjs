@@ -7,7 +7,7 @@ import { classic, horizon, usdc } from '../../src/stellar/network.ts';
 import { activate, newKeys, payerFrom } from '../../src/stellar/payer.ts';
 import { submit, transaction } from '../../src/stellar/submit.ts';
 import { quote } from '../../src/stellar/topup.ts';
-import { click, device, launch, screenshot } from './devices.mjs';
+import { checkMemoBytes, click, device, launch, screenshot } from './devices.mjs';
 import { setRequirement } from './requirement.mjs';
 import { checkExchange, request } from './wallet.mjs';
 
@@ -100,7 +100,7 @@ try {
   const [{ payment }] = await Promise.all([
     request(relay, amount, text), activate(payer, console.log, true),
   ]);
-  await relay.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await checkMemoBytes(relay, text, 'receive-memo-bytes');
   await click(relay, 'Copy requested memo');
   assert.equal(await relay.evaluate(() => navigator.clipboard.readText()), text);
   await screenshot(relay, 'receive-request', 320, 660);
