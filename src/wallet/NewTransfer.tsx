@@ -57,7 +57,7 @@ export function NewTransfer({ wallet, payer, balance, request }: Props) {
   }
 
   return <section class="panel stack">
-    <div class="between">
+    <div class="between wrap">
       <h2 class="row"><Send size={20} />New transfer</h2>
       <button class="link row" disabled={job.busy} aria-expanded={scan} onClick={() => setScan(!scan)}>
         <ScanQrCode size={17} />{scan ? 'Hide scanner' : 'Scan request'}

@@ -6,8 +6,9 @@ import { message, useTask } from './hooks.ts';
 
 export function QR({ code, name }: { code: string; name: string }) {
   const image = useMemo(() => qrImage(code), [code]);
+  const request = name === 'request';
   return <div class="qr stack">
-    <img src={image} alt="Airlock QR code" />
+    <img src={image} alt={request ? 'Payment request QR' : 'Airlock transfer QR'} />
     <div class="row">
       <CopyButton value={code} label="Copy code" title="Copy code" />
       <a class="btn secondary" download={`airlock-${name}.png`} href={image}>
@@ -15,7 +16,8 @@ export function QR({ code, name }: { code: string; name: string }) {
       </a>
     </div>
     <details><summary>View code</summary>
-      <textarea readOnly aria-label="Transfer code" value={code} onFocus={e => e.currentTarget.select()} />
+      <textarea readOnly aria-label={request ? 'Payment request URI' : 'Transfer code'} value={code}
+        onFocus={e => e.currentTarget.select()} />
     </details>
   </div>;
 }

@@ -3,6 +3,7 @@
 .transfer .record .hint { margin-top: 6px; }
 .transfer .record .failure { color: #913b1d; margin-top: 6px; }
 .transfer .memo { white-space: pre-wrap; }
+.transfer .record .hint code { white-space: nowrap; }
 .proof { padding-top: 16px; border-top: 1px solid var(--line); }
 .proof summary { display: flex; align-items: center; gap: 7px; }
 .proof summary::after { content: "+"; margin-left: auto; font-size: 18px; }
