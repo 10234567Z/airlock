@@ -92,7 +92,7 @@ export async function topUp(
   let exchange;
   if (buy > 0n) {
     progress('Exchanging Testnet XLM for USDC');
-    const builder = await transaction(payer);
+    const builder = await transaction(payer, offer.sequence);
     if (!line) builder.addOperation(Operation.changeTrust({ asset: usdc }));
     builder.addOperation(Operation.pathPaymentStrictReceive({
       sendAsset: Asset.native(), sendMax: decimal(maximum),
@@ -100,9 +100,12 @@ export async function topUp(
     }));
     exchange = await submit(payer, builder.build(), (hash, maxTime) => record({ stage: 'exchange', hash, maxTime }));
   }
-  // If this second transaction fails, quote() uses the USDC already on the device.
+  // A confirmed exchange advances the reviewed sequence exactly once.
+  // Never adopt an intervening transaction's sequence from a later RPC read.
   progress('Transferring USDC to your passkey wallet');
-  const deposit = await invoke(payer, transfer(payer.id, wallet, amount),
-    (hash, maxTime) => record({ stage: 'deposit', hash, maxTime }));
+  const deposit = await invoke(payer, transfer(payer.id, wallet, amount), {
+    sequence: offer.sequence + (exchange ? 1n : 0n),
+    beforeSend: (hash, maxTime) => record({ stage: 'deposit', hash, maxTime }),
+  });
   return { exchange, deposit };
 }

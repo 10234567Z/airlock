@@ -52,7 +52,9 @@ export async function submit(payer: Payer, tx: Envelope, beforeSend?: BeforeSend
   return confirmed;
 }
 
-export async function invoke(payer: Payer, operation: xdr.Operation, beforeSend?: BeforeSend) {
-  const tx = (await transaction(payer)).addOperation(operation).build();
-  return submit(payer, await server.prepareTransaction(tx), beforeSend);
+export async function invoke(
+  payer: Payer, operation: xdr.Operation, options: { sequence?: bigint; beforeSend?: BeforeSend } = {},
+) {
+  const tx = (await transaction(payer, options.sequence)).addOperation(operation).build();
+  return submit(payer, await server.prepareTransaction(tx), options.beforeSend);
 }
