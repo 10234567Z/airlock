@@ -1,5 +1,5 @@
 import { StrKey } from '@stellar/stellar-sdk';
-import { type Plan, decode, encode } from '../core/code.ts';
+import { type Payment, type Plan, decode, encode, samePayment } from '../core/code.ts';
 import { parseRequest } from '../core/request.ts';
 import { ensure } from '../core/values.ts';
 import type { Registration, Wallet } from '../stellar/wallet.ts';
@@ -152,4 +152,16 @@ export function recent(wallet?: string) {
     })
     .filter(item => !wallet || item.plan.wallet === wallet)
     .sort((a, b) => b.savedAt - a.savedAt);
+}
+
+export function previousTransfers(wallet: string, payment: Payment) {
+  return recent(wallet).filter(item => samePayment(item.plan, payment)).map(item => item.plan);
+}
+
+export function watchTransfers(refresh: () => void) {
+  const changed = (event: StorageEvent) => {
+    if (event.key === null || event.key.startsWith(transferKey)) refresh();
+  };
+  window.addEventListener('storage', changed);
+  return () => window.removeEventListener('storage', changed);
 }

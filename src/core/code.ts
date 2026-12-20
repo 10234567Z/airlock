@@ -15,6 +15,12 @@ export type Plan = Payment & {
   cutoff: number;
 };
 
+// A new transfer account or delivery window can still pay the same request.
+export function samePayment(a: Payment, b: Payment) {
+  return a.recipient === b.recipient && a.amount === b.amount &&
+    a.memo.type === b.memo.type && a.memo.value === b.memo.value;
+}
+
 export function validate(plan: Plan) {
   const { transit, sponsor, recipient, amount, born, cutoff, wallet, memo } = plan;
   [transit, sponsor, recipient].forEach(checkAccount);
