@@ -2,6 +2,7 @@ import { fork } from 'node:child_process';
 import { rm } from 'node:fs/promises';
 import { bundle } from './build.mjs';
 import { serve } from './serve.mjs';
+import { localDir } from './origins.mjs';
 
 const role = process.argv[2];
 if (!role) {
@@ -19,7 +20,7 @@ if (!role) {
   }
 } else {
   if (role !== 'wallet' && role !== 'relay') throw new Error('Choose wallet or relay.');
-  await rm(`dist/local/${role}`, { recursive: true, force: true });
+  await rm(localDir(role), { recursive: true, force: true });
   await bundle(role, true);
   serve(role);
 }

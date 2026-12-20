@@ -2,6 +2,7 @@ import { build } from 'esbuild';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { localDir, localURL } from './origins.mjs';
 
 async function notices(meta, dir) {
   const dependencies = new Set(Object.keys(meta.inputs)
@@ -20,7 +21,7 @@ async function notices(meta, dir) {
 
 export async function bundle(role, local) {
   const wallet = role === 'wallet';
-  const dir = local ? `dist/local/${role}` : wallet ? 'dist/site' : 'dist/site/relay';
+  const dir = local ? localDir(role) : wallet ? 'dist/site' : 'dist/site/relay';
   await mkdir(dir, { recursive: true });
   const { metafile } = await build({
     entryPoints: { app: `src/${role}/main.tsx`, style: 'src/styles/main.css' },
@@ -29,7 +30,7 @@ export async function bundle(role, local) {
     minify: true, legalComments: 'inline', loader: { '.woff2': 'file' },
     define: {
       AIRLOCK_GATEWAY: String(local && wallet),
-      AIRLOCK_PEER: JSON.stringify(local ? `http://localhost:${wallet ? 5174 : 5173}/`
+      AIRLOCK_PEER: JSON.stringify(local ? localURL(wallet ? 'relay' : 'wallet')
         : wallet ? './relay/' : '../'),
     },
   });

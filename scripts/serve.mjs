@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { gateway } from './gateway.mjs';
+import { localDir, ports } from './origins.mjs';
 
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -12,10 +13,10 @@ const types = {
 export function serve(role) {
   if (role !== 'wallet' && role !== 'relay') throw new Error('Choose wallet or relay.');
   const isWallet = role === 'wallet';
-  const port = isWallet ? 5173 : 5174;
+  const port = ports[role];
   const host = `localhost:${port}`;
   const origin = `http://${host}`;
-  const root = new URL(`../dist/local/${role}/`, import.meta.url);
+  const root = new URL(`../${localDir(role)}/`, import.meta.url);
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
@@ -38,5 +39,6 @@ export function serve(role) {
   });
   return server.listen(port, '127.0.0.1', () => {
     console.log(`Airlock ${role}: ${origin} (PID ${process.pid})`);
+    process.send?.({ origin });
   });
 }
