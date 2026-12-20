@@ -10,6 +10,7 @@ import { confirmation, SubmissionError } from '../src/stellar/confirmation.ts';
 import { requestedPayments } from '../src/stellar/incoming.ts';
 import { checkNetwork, horizon, issuer } from '../src/stellar/network.ts';
 import { verifyRequirement } from './requirement.mjs';
+import { verifySponsorship } from './sponsorship.mjs';
 
 async function read(path) {
   const res = await fetch(`${horizon}/${path}`, { signal: AbortSignal.timeout(15_000) });
@@ -70,6 +71,7 @@ for (const { code, outcome, settlement, failures = [], approvalOrigin, relayPaye
   }
   console.log(outcome, decimal(plan.amount), 'USDC', `${horizon}/transactions/${settlement}`,
     `\n  Verified passkey approval from ${approvalOrigin}`);
+  await verifySponsorship(plan, state.events, read);
 }
 
 // This separate account had no wallet funding. Its real included failures
@@ -87,3 +89,4 @@ assert.deepEqual(events.map(e => [e.kind, e.sequence, e.failure]), [
   ['close', closes.at(-1).sequence, undefined],
 ]);
 console.log('Unfunded account: checked all three return slots and final cleanup.', events.at(-1).hash);
+await verifySponsorship(empty, events, read);
