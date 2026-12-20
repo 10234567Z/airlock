@@ -1,0 +1,38 @@
+.shell { display: flex; flex-direction: column; min-height: 100svh; }
+.container { width: min(1112px, 91%); margin-inline: auto; }
+.topbar { background: white; border-bottom: 1px solid var(--line); }
+.topbar .container { min-height: 78px; gap: 20px; }
+.brand { font: 800 26px/1 Manrope, sans-serif; letter-spacing: -.055em; }
+nav { display: flex; gap: 4px; align-items: center; }
+nav a, nav button { font-size: 14px; color: var(--muted); font-weight: 560; padding: 9px 15px; border-radius: 10px; }
+nav .row { gap: 4px; }
+nav a:hover, nav button:hover, nav [aria-current] { background: var(--tint); color: var(--pine); }
+nav [aria-current] { font-weight: 650; }
+.network { font-size: 12px; font-weight: 590; border: 1px solid var(--line); border-radius: 30px; padding: 7px 12px; }
+.signal { width: 7px; height: 7px; background: #aa7133; border-radius: 50%; }
+.online .signal { background: #209f6c; box-shadow: 0 0 0 3px #e0f6e9; }
+.ledger { font: 11px ui-monospace, monospace; color: var(--muted); border-left: 1px solid var(--line); padding-left: 9px; }
+main.container { flex: 1; display: grid; align-content: center; padding-block: clamp(32px, 6vh, 67px); }
+footer.container { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-block: 21px; gap: 14px; }
+footer div.row { gap: 20px; }
+footer .row { gap: 5px; }
+footer button:hover, footer a:hover { color: var(--green); }
+@media (max-width: 900px) {
+  .ledger { display: none; }
+  nav a, nav button { padding: 9px 11px; }
+}
+@media (max-width: 760px) {
+  .topbar .container { flex-wrap: wrap; gap: 12px; padding: 14px 0 9px; }
+  nav { order: 3; width: 100%; justify-content: space-between; gap: 0; }
+  nav a, nav button { font-size: 13px; padding: 8px 9px; }
+  main.container { align-content: start; padding-block: 26px; }
+  .brand { font-size: 23px; }
+  .brand img { width: 32px; height: 32px; }
+  .network { font-size: 11px; }
+}
+@media (max-width: 380px) {
+  .container { width: 93%; }
+  nav a, nav button { padding: 8px 5px; font-size: 12px; }
+  .topbar .container { gap: 6px; }
+  .brand { font-size: 21px; gap: 6px; }
+}
