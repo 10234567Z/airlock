@@ -2,7 +2,7 @@
 
 [Open wallet](https://10234567z.github.io/airlock/) ·
 [Open relay](https://10234567z.github.io/airlock/relay/) ·
-[View a settled payment](https://10234567z.github.io/airlock/relay/#receipt/AIRLOCK:T1:GC47MUCDZLX2ETHXO3NYUK2P4OXOF4XEC4V3PT2UQAGV7V6CG2UUQO26:CCZ4JU744DNILFDMOBN75SOEPY6DXQUXRNIEADYFR5JCJH47RFGHWYH4:GCCIWMTXBVMZW5I3GNSRXJB7GQCAUYPVEESTTGYLQM2L6IWYSTBJB2TC:GDJNDEGT2XIQZ4HBU3WE2VC4RB2Q2DQ7IBCVF3GLSCV554CWD5H37NEY:0.0260085:6345898:6345958:I:39363635383737393236383530353633393830)
+[View a settled payment][web]
 
 Send Circle USDC from a passkey wallet to a classic Stellar account with an
 exact memo. Save a QR code so another device can finish the transfer if the
@@ -22,9 +22,9 @@ For a first transfer, open [Receive in the relay](https://10234567z.github.io/ai
 and create a request. The public apps run in the browser and talk directly to
 Stellar. To run the wallet with its own stoppable RPC gateway, use the local setup.
 
-Install Node.js 22.18 or later and use a browser with passkeys, IndexedDB and
-Web Crypto Ed25519 support. Chrome with a platform or phone passkey works on
-`localhost`. Internet access is required. No environment variables, API keys,
+Install Node.js 22.18 or later and use a browser with discoverable ES256
+passkeys, IndexedDB and Web Crypto Ed25519 support. Use `localhost` for the
+local apps. Internet access is required. No environment variables, API keys,
 seed phrases, local blockchain or browser extensions are needed.
 
 ```sh
@@ -46,23 +46,26 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
 ## Make a transfer
 
 1. In **Relay → Receive**, enable USDC deposits. This activates a classic
-   Testnet account and trustline. Enter an amount, generate a memo ID or
-   enter text, then select **Create request → Open request in wallet**.
+   Testnet account and trustline. Enter a small amount such as `0.05`, generate
+   a memo ID or enter text, then select **Create request → Open request in wallet**.
 2. Create a passkey. Select **Add USDC** and review the price.
    Airlock uses USDC in the device's classic account first, then exchanges
-   Friendbot XLM for the remainder on Stellar.
+   Friendbot XLM for the remainder on Stellar. The purchase and deposit are
+   separate transactions. If confirmation is interrupted, use **Check previous
+   deposit** and review the balances before adding more.
 3. Review the filled form. You can also paste a request into **Recipient
    address**, scan its QR or enter another Testnet recipient manually.
-   Check the memo type. Choose a delivery window, select
-   **Prepare transfer**, review the locked instructions and approve with your
-   passkey. Preparation starts the ledger countdown.
+   Requests are unsigned. Verify the address, amount and memo type with the
+   recipient. Select **Edit details** to change an import. Choose a delivery
+   window, select **Prepare transfer**, review the locked instructions and
+   approve with your passkey. Preparation starts the ledger countdown.
 4. Save the **transfer QR** or copy its code. This is different from the
    recipient's payment request. Anyone with the transfer code can see the
    details and submit the approved transactions.
 5. Select **Deliver payment** in either app. To use the independent relay,
    stop the wallet process, open the relay, then scan, upload or paste the
-   code. **Receive** checks the last 30 payment operations for a new deposit
-   matching the address, amount, asset and typed memo. Any sender can pay.
+   code. **Receive** checks for a new deposit matching the address, amount,
+   asset and typed memo and hides the request QR after a match. Any sender can pay.
 6. If the payment remains undelivered at the cutoff ledger, choose **Return
    to wallet**. Returns require submission. After settlement, select
    **Release reserve** to close the empty transfer account. **Copy receipt
@@ -71,10 +74,23 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
 **Activity** stores transfer codes in this browser. Save a copy before
 leaving the device. A passkey can reopen the contract wallet on the same
 site. It cannot restore the browser's separate fee account or local history.
+The receiver must accept payments from a temporary source account. Never
+use a service that sends refunds back to the payment's source.
 
 ## Verify on Stellar
 
-This run used wallet `CCZ4JU744DNILFDMOBN75SOEPY6DXQUXRNIEADYFR5JCJH47RFGHWYH4`.
+These read-only receipts fetch the original transactions from Stellar. No
+wallet, passkey or local storage is needed to open them.
+
+| Receipt | What to check |
+| --- | --- |
+| [Payment with a memo ID][numeric] | The classic payment carries the full 64-bit ID `9665877926850563980`. A different account paid the fee. |
+| [Expired transfer][expiry] | The return settled after the cutoff and went back to the passkey wallet. |
+| [Full receiving trustline][failed] | The payment failed on-chain. The subsequent return succeeded. |
+| [Payment from the HTTPS wallet][web] | The signed origin is `https://10234567z.github.io`. The text memo preserves its spaces, accents and punctuation. |
+
+The first three receipts come from a local run with wallet
+`CCZ4JU744DNILFDMOBN75SOEPY6DXQUXRNIEADYFR5JCJH47RFGHWYH4`.
 After approval, the wallet server was stopped. A fresh browser used the
 independent relay to submit all three settlements.
 
@@ -105,17 +121,20 @@ server shutdown with the browser test below.
 | `npm run check` | Type-check the application and protocol tests. |
 | `npm test` | Check amounts, memo encoding, transaction sequences and ledger windows offline. |
 | `npm run build` | Build the standalone wallet and relay for HTTPS hosting in `dist/site`. |
-| `npm run test:live` | Create fresh Testnet accounts and run payments through the browser. |
+| `npm run test:live` | Create Testnet accounts, stop the local wallet server and settle in a new browser. |
 | `npm run test:site -- https://10234567z.github.io/airlock/` | Verify the hosted apps and receipts without submitting transactions. |
+| `npm run test:hosted -- https://10234567z.github.io/airlock/` | Create disposable Testnet accounts and make a new payment through the public HTTPS apps. |
 
-For either browser test, install Chromium with `npx playwright-core install chromium`
-or set `CHROME` to an existing executable. The live test starts processes
+For browser tests, install Chromium with `npx playwright-core install chromium`
+or set `CHROME` to an existing executable. The local live test starts processes
 on ports 5273 and 5274. It recovers the wallet after erasing the test profile's
-app data and fee key, stops the wallet, checks that HTTP connections fail,
-then verifies the memo, destination balance, returns and released reserves.
+app data and fee key and checks that a reload after a lost confirmation
+does not resubmit the deposit. It stops the wallet, checks that HTTP connections
+fail, then verifies the memo, destination balance, returns and released reserves.
 Chromium provides a virtual WebAuthn authenticator and camera. The camera
 input comes from the wallet's QR; funding, exchange quotes, transactions and
-ledger reads use public Testnet services. Screenshots stay in `test-results/`.
+ledger reads use public Testnet services. Physical passkeys and cameras have
+not been tested. Screenshots stay in `test-results/`.
 
 See [How a transfer settles](docs/protocol.md) for the account permissions,
 return sequence, signing model and compatibility requirements.
@@ -129,3 +148,8 @@ return authorizations can strand funds. The implementation is unaudited.
 [MIT](LICENSE). The wallet uses the Stellar Development Foundation's
 [SDP smart wallet](https://github.com/stellar/stellar-disbursement-platform-backend/tree/975e6519d3df68e477cff06fc0e672e1bae96e56/contracts/smart-wallet)
 under Apache-2.0. Bundled dependency notices are available under **Licenses** in both apps.
+
+[numeric]: https://10234567z.github.io/airlock/relay/#receipt/AIRLOCK:T1:GC47MUCDZLX2ETHXO3NYUK2P4OXOF4XEC4V3PT2UQAGV7V6CG2UUQO26:CCZ4JU744DNILFDMOBN75SOEPY6DXQUXRNIEADYFR5JCJH47RFGHWYH4:GCCIWMTXBVMZW5I3GNSRXJB7GQCAUYPVEESTTGYLQM2L6IWYSTBJB2TC:GDJNDEGT2XIQZ4HBU3WE2VC4RB2Q2DQ7IBCVF3GLSCV554CWD5H37NEY:0.0260085:6345898:6345958:I:39363635383737393236383530353633393830
+[expiry]: https://10234567z.github.io/airlock/relay/#receipt/AIRLOCK:T1:GCIIPWGWUXEMKHN3EOOYV7NJZ6MBJHRXEIDOHXJVTF4CTE3IR2PHOD4G:CCZ4JU744DNILFDMOBN75SOEPY6DXQUXRNIEADYFR5JCJH47RFGHWYH4:GCCIWMTXBVMZW5I3GNSRXJB7GQCAUYPVEESTTGYLQM2L6IWYSTBJB2TC:GDJNDEGT2XIQZ4HBU3WE2VC4RB2Q2DQ7IBCVF3GLSCV554CWD5H37NEY:0.018692:6345896:6345908:T:30313962643639662D653037362D343235392D383435332D
+[failed]: https://10234567z.github.io/airlock/relay/#receipt/AIRLOCK:T1:GA4Q5UVU3RSTMOAFZKUJBCHBHI2N6PDLF62765BOLAW3F4Q2IBB2IMYL:CCZ4JU744DNILFDMOBN75SOEPY6DXQUXRNIEADYFR5JCJH47RFGHWYH4:GCCIWMTXBVMZW5I3GNSRXJB7GQCAUYPVEESTTGYLQM2L6IWYSTBJB2TC:GDDFHG3Q6BH7UGNGJ44HTRIL7XJEXEBWT3ZGT7WQ4P5UZXDQVAETTITP:0.0409676:6345892:6345904:T:35313063646665662D616332332D343664662D38
+[web]: https://10234567z.github.io/airlock/relay/#receipt/AIRLOCK:T1:GDX6BKILZFC2THRM563XYSMDO5JQYTZODDONGDPCL3YWPO3QVCTKP4LH:CAPEIZQXUXGTE4WMSHF7HAL3UP7ZFWW43MOR4RY4T73PX4MBIO65HQQ6:GB452DBIOPVKLBCMQOCSEYCRGUFKRPSXPQOM5VXPNJIG3CLGHNLTGG3Y:GCDARZ42KX6JXJTPJ4TEAUFNSVFNSQFLULTTHPSCV46THW3LFHN3KLXW:0.0549756:6346320:6346380:T:30302D62393438303162202F20636166C3A92B25
