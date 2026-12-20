@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import receipts from '../../docs/receipts.json' with { type: 'json' };
 import { clearRegistration, pending, saveRegistration, saveWallet } from '../browser/journal.ts';
 import { recover, register } from '../browser/passkey.ts';
+import { withPayerLock } from '../browser/payerLock.ts';
 import { parseRequest } from '../core/request.ts';
 import { decimal } from '../core/values.ts';
 import { activate } from '../stellar/payer.ts';
@@ -51,13 +52,16 @@ export function Connect({ payer, error, connected, request, retry }: {
         wallet = await recover();
         await activate(payer, progress);
       } else {
-        progress('Create a passkey on your device');
-        const registration = current ?? await register(payer.id);
-        saveRegistration(registration);
-        setCurrent(registration);
-        await activate(payer, progress);
-        wallet = (await deploy(payer, registration, progress)).wallet;
-        clearRegistration();
+        wallet = await withPayerLock(payer, async () => {
+          progress('Create a passkey on your device');
+          const registration = current ?? await register(payer.id);
+          saveRegistration(registration);
+          setCurrent(registration);
+          await activate(payer, progress);
+          const { wallet } = await deploy(payer, registration, progress);
+          clearRegistration();
+          return wallet;
+        });
       }
       saveWallet(wallet);
       connected(wallet);

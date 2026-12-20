@@ -1,5 +1,6 @@
 import { CircleCheck } from 'lucide-preact';
 import { useState } from 'preact/hooks';
+import { withPayerLock } from '../browser/payerLock.ts';
 import { decimal, ensure } from '../core/values.ts';
 import { changeRequirement, memoField, memoRequirement, reviewRequirement } from '../stellar/memo.ts';
 import type { Payer, Receipt } from '../stellar/submit.ts';
@@ -51,7 +52,7 @@ function Review({ payer, publish, close }: Props & { close: () => void }) {
           {hash && <div class="between wrap small">Transaction hash<HashLink id={hash} /></div>}
         </> : <button class="btn" disabled={job.busy} onClick={() => job.run(async progress => {
           progress('Updating the memo requirement');
-          setReceipt(await changeRequirement(payer, data, setHash));
+          setReceipt(await withPayerLock(payer, () => changeRequirement(payer, data, setHash)));
         })}>
           {job.busy ? <Busy step={job.step} /> : publish ? 'Confirm publication' : 'Confirm removal'}
         </button>}

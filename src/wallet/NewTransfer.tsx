@@ -1,7 +1,8 @@
 import { ArrowRight, Clock3, ScanQrCode, Send } from 'lucide-preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { payerBusy, withIdlePayer } from '../browser/deposits.ts';
+import { withIdlePayer } from '../browser/deposits.ts';
 import { remember } from '../browser/journal.ts';
+import { payerBusy } from '../browser/payerLock.ts';
 import { parseRequest } from '../core/request.ts';
 import { amountOf, checkAccount, decimal, ensure, stellarMemo, type DepositMemo } from '../core/values.ts';
 import { seal, setupCost } from '../protocol/lock.ts';

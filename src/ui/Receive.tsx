@@ -2,6 +2,7 @@ import { ArrowDownLeft, ArrowRight, CheckCircle2, Clock3, Plus, QrCode, Shuffle 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { activeRequest, saveRequest, type ActiveRequest } from '../browser/journal.ts';
+import { withPayerLock } from '../browser/payerLock.ts';
 import { parseRequest, requestCode } from '../core/request.ts';
 import { amountOf, decimal, type DepositMemo } from '../core/values.ts';
 import { inbox, type PaymentRecord } from '../stellar/incoming.ts';
@@ -134,7 +135,7 @@ export function Receive({ payer, walletURL, children }: { payer: Payer; walletUR
           <p class="small">This browser holds the key for this Testnet address. It also pays network fees. Clearing site data removes access to this account.</p>
           {data.line && children}
           {!data.line && <button class="btn" disabled={job.busy} onClick={() => job.run(async progress => {
-            await activate(payer, progress, true);
+            await withPayerLock(payer, () => activate(payer, progress, true));
             refresh();
           })}>{job.busy ? <Busy step={job.step} /> : <><Plus size={17} />Enable USDC deposits</>}</button>}
           <Alert text={job.error} />

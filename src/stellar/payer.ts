@@ -41,7 +41,7 @@ export async function activate(payer: Payer, progress: Progress, receive = false
   }
   if (receive && !state.line) {
     progress('Opening your Circle USDC trustline');
-    const tx = (await transaction(payer)).addOperation(Operation.changeTrust({ asset: usdc })).build();
+    const tx = (await transaction(payer, state.account.seqNum)).addOperation(Operation.changeTrust({ asset: usdc })).build();
     return submit(payer, tx);
   }
 }
