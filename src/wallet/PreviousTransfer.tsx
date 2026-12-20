@@ -1,25 +1,31 @@
 import { History } from 'lucide-preact';
 import { useCallback, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { previousTransfers, watchTransfers } from '../browser/journal.ts';
-import type { Payment, Plan } from '../core/code.ts';
+import type { Payment } from '../core/code.ts';
 import { amountOf, type DepositMemo } from '../core/values.ts';
 import { inspect } from '../protocol/state.ts';
-import { status } from '../ui/Activity.tsx';
+import { savedStatus } from '../ui/Activity.tsx';
 import { useLive } from '../ui/hooks.ts';
 
-function Review({ plan, count, repeat }: { plan: Plan; count: number; repeat: () => void }) {
+type Matches = ReturnType<typeof previousTransfers>;
+
+function Review({ item, count, repeat }: { item: Matches[number]; count: number; repeat: () => void }) {
+  const { plan, hashes } = item;
   const { data, error } = useLive(() => inspect(plan, false), plan.transit, 10_000, state => state.closed);
+  const checkFunding = hashes.fund && (!data || data.phase === 'prepared');
   return <aside class="note stack tight" aria-label="Possible duplicate payment">
     <strong class="row"><History size={17} />{count === 1 ? 'Matching transfer saved' : `${count} matching transfers saved`}</strong>
     <span>The recipient, amount and memo match this wallet’s activity in this browser. Check before paying again.</span>
-    <span role="status">{count > 1 ? 'Latest status' : 'Status'}: {data ? status[data.phase] :
+    <span role="status">{count > 1 ? 'Latest status' : 'Status'}: {data ? savedStatus(data.phase, hashes.fund) :
       error ? 'Unavailable' : 'Checking Stellar'}</span>
     <a class="btn secondary compact" href={`#transfer/${plan.transit}`}>Open saved transfer</a>
-    <button type="button" class="link" onClick={repeat}>Use details again</button>
+    {checkFunding ? <span>Check the signed funding transaction before starting another payment.</span> :
+      <button type="button" class="link" onClick={repeat}>Use details again</button>}
   </aside>;
 }
 
-const key = (plans: Plan[]) => plans.map(plan => plan.transit).join(':');
+// A funding signature in another tab invalidates an earlier decision to repeat.
+const key = (items: Matches) => items.map(({ plan, hashes }) => `${plan.transit}:${hashes.fund ?? ''}`).join(':');
 
 // A journal match is a reason to ask, never proof of payment. A repeat
 // decision applies only to this draft and this exact set of saved transfers.
@@ -39,7 +45,7 @@ export function usePreviousTransfer(wallet: string, recipient: string, value: st
 
   const latest = matches[0];
   const review = latest && key(matches) !== allowed ?
-    <Review plan={latest} count={matches.length} repeat={() => allow(key(matches))} /> : null;
+    <Review item={latest} count={matches.length} repeat={() => allow(key(matches))} /> : null;
 
   // Check again inside the preparation lock in case another tab just saved
   // a transfer and its storage event has not been delivered yet.

@@ -172,7 +172,7 @@ export function recent(wallet?: string) {
 }
 
 export function previousTransfers(wallet: string, payment: Payment) {
-  return recent(wallet).filter(item => samePayment(item.plan, payment)).map(item => item.plan);
+  return recent(wallet).filter(item => samePayment(item.plan, payment));
 }
 
 export function watchTransfers(refresh: () => void) {

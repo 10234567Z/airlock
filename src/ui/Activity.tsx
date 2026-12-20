@@ -13,7 +13,13 @@ export const status: Record<Phase, string> = {
   unfunded: 'Unfunded',
 };
 
-function ActivityRow({ plan, date }: { plan: Plan; date: number }) {
+// An empty transfer account can still have a signed funding attempt in
+// flight. The transfer page checks its exact result and deadline.
+export function savedStatus(phase: Phase, fundingHash?: string) {
+  return phase === 'prepared' && fundingHash ? 'Check funding' : status[phase];
+}
+
+function ActivityRow({ plan, date, fundingHash }: { plan: Plan; date: number; fundingHash?: string }) {
   // Another tab may see the saved instructions before setup reaches Stellar.
   const interval = Date.now() - date < 60_000 ? 5_000 : 20_000;
   const { data, error } = useLive(() => inspect(plan, false), plan.transit, interval, state => state.closed);
@@ -28,7 +34,7 @@ function ActivityRow({ plan, date }: { plan: Plan; date: number }) {
       {data && !data.closed && ['delivered', 'returned', 'expired', 'unfunded'].includes(data.phase) &&
         <span class="hint">XLM reserve pending release</span>}
     </div>
-    <span class={`tag ${data?.phase ?? ''}`} title={error}>{data ? status[data.phase] :
+    <span class={`tag ${data?.phase ?? ''}`} title={error}>{data ? savedStatus(data.phase, fundingHash) :
       error ? 'Check status' : 'Checking'}</span>
     <ChevronRight size={15} />
   </a>;
@@ -55,7 +61,7 @@ export function Activity({ wallet, compact = false }: { wallet?: string; compact
     </div> : <>
       <div>
         {items.slice(page * size, (page + 1) * size).map(item =>
-          <ActivityRow key={item.plan.transit} plan={item.plan} date={item.savedAt} />)}
+          <ActivityRow key={item.plan.transit} plan={item.plan} date={item.savedAt} fundingHash={item.hashes.fund} />)}
       </div>
       {!compact && items.length > size && <div class="between">
         <button class="link" disabled={!page} onClick={() => setPage(page - 1)}>Newer</button>
