@@ -127,6 +127,13 @@ wallet or prevent a Testnet reset.
 
 ## Verify on Stellar
 
+The [shutdown test and evidence archive](https://github.com/10234567Z/airlock/releases/tag/v0.1.0-testnet)
+follow a payment whose sender never received the funding response. Download
+`airlock-testnet-evidence.zip`, extract it and open `release-49cead5/index.html`.
+To inspect the payment in the live relay, choose **Load image** and select
+`delivery.png`. The original backup opens the settled transfer. The archive
+also includes an offline check of 116 saved Testnet transactions.
+
 These read-only receipts fetch the original transactions from Stellar. No
 wallet, passkey or local storage is needed to open them.
 
