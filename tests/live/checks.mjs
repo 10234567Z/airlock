@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { Operation } from '@stellar/stellar-sdk';
 import { decode } from '../../src/core/code.ts';
+import { verifyApproval } from '../../src/protocol/approval.ts';
 import { settlement } from '../../src/protocol/history.ts';
 import { instructions } from '../../src/protocol/instructions.ts';
 import { inspect } from '../../src/protocol/state.ts';
@@ -92,7 +93,7 @@ export async function verifyBoundaries(payer, plan) {
   assert.equal((await classic(plan.transit)).line.balance, plan.amount);
 }
 
-export async function settle(page, { filename, plan }, mode, payer, camera = false) {
+export async function settle(page, { filename, plan }, mode, payer, expected, camera = false) {
   const deliver = mode === 'delivery';
   if (!deliver) await page.getByRole('link', { name: 'Relay', exact: true }).click();
   if (camera) await click(page, 'Scan QR');
@@ -122,10 +123,13 @@ export async function settle(page, { filename, plan }, mode, payer, camera = fal
   const state = await inspect(plan);
   assert.equal(state.phase, deliver ? 'delivered' : 'returned');
   assert.equal(state.closed, true);
-  const event = state.events.find(row => row.kind === (deliver ? 'payment' : 'return') && !row.failure);
-  assert.ok(event);
-  assert.notEqual(event.payer, plan.sponsor);
-  assert.ok(state.events.some(row => row.kind === 'fund' && !row.failure));
+  const { fund, result, close } = settlement(plan, state.events);
+  assert.equal(result.kind, deliver ? 'payment' : 'return');
+  assert.equal(fund.payer, plan.sponsor);
+  assert.equal(await verifyApproval(plan, fund), expected.origin);
+  assert.notEqual(expected.feeAccount, plan.sponsor);
+  assert.equal(result.payer, expected.feeAccount);
+  assert.equal(close.payer, expected.feeAccount);
   console.log(mode, JSON.stringify(state.events.map(row => [row.kind, row.hash])));
 }
 

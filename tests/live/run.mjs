@@ -11,6 +11,9 @@ import { fillLine, releaseEmpty, restrictedReceiver, settle, sponsored, submitEm
 
 // Opt-in only. Every balance and outcome comes from public Testnet.
 const firefoxRelay = process.argv.includes('--firefox-relay');
+const hosted = process.argv.includes('--public-relay');
+const deployed = new URL('https://10234567z.github.io/airlock/');
+const publicRelay = new URL('relay/', deployed);
 if (firefoxRelay) await access(firefox.executablePath());
 const units = () => BigInt(randomInt(100_000, 1_000_000));
 const amount = units();
@@ -23,22 +26,26 @@ const pages = [];
 try {
   const wallet = await service('wallet');
   services.push(wallet);
-  const relay = await service('relay');
-  services.push(relay);
+  const relay = hosted ? undefined : await service('relay');
+  if (relay) services.push(relay);
+  const relayURL = relay?.origin ?? publicRelay.href;
   const browser = await launch();
   browsers.push(browser);
   let gatewayUsed = false;
   const sender = await device(browser, wallet.origin, true, request => {
     if (request.method() === 'POST' && request.url() === `${wallet.origin}/rpc`) gatewayUsed = true;
   });
-  const receiver = await device(browser, relay.origin);
+  const receiver = await device(browser, relayURL);
   pages.push(sender, receiver);
   const [id, { payment, filename, url }, limited] = await Promise.all([
     createWallet(sender, amount + failed), request(receiver, amount), restrictedReceiver(),
   ]);
   await interruptedDeposit(sender, id, expired);
-  assert.equal(new URL(url).origin, wallet.origin);
-  await checkRequest(sender, url, payment);
+  // The HTTPS receiver links to its own wallet. Only carry the unsigned
+  // request fragment to the local wallet whose gateway we can stop.
+  const requestURL = new URL(url);
+  assert.equal(requestURL.origin, hosted ? deployed.origin : wallet.origin);
+  await checkRequest(sender, new URL(requestURL.hash, wallet.origin).href, payment);
 
   await prepareDraft(sender, payment, 12, 'unfunded');
   const empty = await submitEmpty(sender, limited);
@@ -61,13 +68,21 @@ try {
   console.log('Wallet server stopped and HTTP connection refused. Starting a new browser.');
   const independent = firefoxRelay ? await firefox.launch() : await launch(camera);
   browsers.push(independent);
-  console.log('Independent relay:', independent.browserType().name(), independent.version());
+  console.log('Independent relay:', relayURL, independent.browserType().name(), independent.version());
   const walletCalls = [];
-  const courier = await device(independent, relay.origin, false, request => {
-    if (new URL(request.url()).origin === wallet.origin) walletCalls.push(request.url());
+  const courier = await device(independent, relayURL, false, request => {
+    const url = new URL(request.url());
+    const outsideRelay = url.origin === deployed.origin && !url.href.startsWith(publicRelay.href);
+    if (url.origin === wallet.origin || (hosted && (url.protocol === 'http:' || outsideRelay))) {
+      walletCalls.push(url.href);
+    }
   });
   pages.push(courier);
-  await settle(courier, delivery, 'delivery', limited, Boolean(camera));
+  await courier.locator('.balance summary').click();
+  const feeAccount = await courier.locator('.balance .identifier code').innerText();
+  const expected = { origin: wallet.origin, feeAccount };
+  console.log('Relay fee account', feeAccount);
+  await settle(courier, delivery, 'delivery', limited, expected, Boolean(camera));
   const received = (await inbox(payment.recipient)).deposits.find(row => row.from === delivery.plan.transit);
   assert.equal(received.transaction.memo_type, payment.memo.type);
   assert.equal(received.transaction.memo, payment.memo.value);
@@ -80,8 +95,8 @@ try {
   await match.locator(`a[href$="${received.transaction_hash}"]`).waitFor();
   assert.equal(await receiver.getByRole('link', { name: 'Open request in wallet' }).count(), 0);
   await screenshot(receiver, 'matched-request');
-  await settle(courier, decline, 'failed', limited);
-  await settle(courier, timeout, 'timeout', limited);
+  await settle(courier, decline, 'failed', limited, expected);
+  await settle(courier, timeout, 'timeout', limited, expected);
   await releaseEmpty(courier, empty, limited);
   assert.equal(await walletBalance(id), total - amount);
   assert.equal(sponsored((await classic(delivery.plan.sponsor)).account), 0);

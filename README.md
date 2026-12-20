@@ -152,6 +152,13 @@ In one run, the same independent fee account paid for the
 [return after a failed payment](https://horizon-testnet.stellar.org/transactions/c4573c6210f851577d119af6c73b569ed20e2494151b4d0d8020baae447f10e7)
 and [return after expiry](https://horizon-testnet.stellar.org/transactions/55d1884bdae99e90014bc34ae03ce82595ece1a65109ed56077dba4e252274f0).
 
+To settle through the public relay after stopping the only local server, run
+`npm run test:live -- --public-relay --firefox-relay`. Omit `--firefox-relay`
+to scan the transfer through Chromium's virtual camera. The test verifies
+the signed wallet origin and checks that the relay's displayed fee account
+paid for settlement and reserve release. It fails if the new browser uses
+the wallet site or calls a local HTTP service.
+
 See [How a transfer settles](docs/protocol.md) for the account permissions,
 return sequence, signing model and compatibility requirements.
 
