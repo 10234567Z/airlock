@@ -8,9 +8,9 @@ const key = (payer: Payer) => `airlock:testnet:deposit:${payer.id}`;
 // One tab owns both steps. A second tab must not acknowledge a completed
 // exchange while the first is still preparing the corresponding deposit.
 function exclusive<T>(payer: Payer, task: () => Promise<T>) {
-  ensure(navigator.locks, 'Use a browser with Web Locks support to add USDC.');
+  ensure(navigator.locks, 'Use a browser with Web Locks support to continue.');
   return navigator.locks.request(key(payer), { ifAvailable: true }, lock => {
-    ensure(lock, 'A deposit is in progress in another tab. Wait for it to finish.');
+    ensure(lock, 'Another tab is using this fee account. Wait for it to finish.');
     return task();
   });
 }
@@ -50,11 +50,17 @@ export function acknowledge(payer: Payer, hash: string) {
   return exclusive(payer, async () => clear(payer, hash));
 }
 
-export function deposit(payer: Payer, wallet: string, offer: Quote, progress: Progress) {
+// Other optional fee-account operations must not take the sequence number
+// needed to complete a deposit after its exchange has already settled.
+export function withIdlePayer<T>(payer: Payer, task: () => Promise<T>) {
   return exclusive(payer, async () => {
     ensure(!lastSubmission(payer), 'Review the previous transaction before continuing.');
-    return submitDeposit(payer, wallet, offer, progress);
+    return task();
   });
+}
+
+export function deposit(payer: Payer, wallet: string, offer: Quote, progress: Progress) {
+  return withIdlePayer(payer, () => submitDeposit(payer, wallet, offer, progress));
 }
 
 // Persist each hash before the first byte of its transaction can leave this

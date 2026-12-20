@@ -9,11 +9,12 @@ import { AmountField, MemoField } from '../ui/Fields.tsx';
 import { useTask } from '../ui/hooks.ts';
 import { Scan } from '../ui/QR.tsx';
 import { peer } from '../ui/Shell.tsx';
-import type { BalanceProps } from './Balance.tsx';
+import type { WalletProps } from './Balance.tsx';
 
-type Props = Pick<BalanceProps, 'wallet' | 'payer' | 'balance' | 'setDeposit'> & { request?: string };
+type Props = WalletProps & { request?: string };
 
-export function NewTransfer({ wallet, payer, balance, request, setDeposit }: Props) {
+export function NewTransfer({ wallet, payer, status, request, setDeposit }: Props) {
+  const balance = status?.balance;
   const [recipient, setRecipient] = useState('');
   const [value, setValue] = useState('');
   const [memo, setMemo] = useState<DepositMemo>({ type: 'id', value: '' });
