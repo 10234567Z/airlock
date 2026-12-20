@@ -4,13 +4,14 @@ import { topUp, type DepositStep, type Quote } from '../stellar/topup.ts';
 import { storage } from './journal.ts';
 
 const key = (payer: Payer) => `airlock:testnet:deposit:${payer.id}`;
+export const payerBusy = 'Another tab is using this fee account. Wait for it to finish.';
 
 // One tab owns both steps. A second tab must not acknowledge a completed
 // exchange while the first is still preparing the corresponding deposit.
 function exclusive<T>(payer: Payer, task: () => Promise<T>) {
   ensure(navigator.locks, 'Use a browser with Web Locks support to continue.');
   return navigator.locks.request(key(payer), { ifAvailable: true }, lock => {
-    ensure(lock, 'Another tab is using this fee account. Wait for it to finish.');
+    ensure(lock, payerBusy);
     return task();
   });
 }

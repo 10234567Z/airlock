@@ -1,5 +1,6 @@
 import { ArrowRight, Clock3, ScanQrCode, Send } from 'lucide-preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { payerBusy, withIdlePayer } from '../browser/deposits.ts';
 import { remember } from '../browser/journal.ts';
 import { parseRequest } from '../core/request.ts';
 import { amountOf, checkAccount, decimal, ensure, stellarMemo, type DepositMemo } from '../core/values.ts';
@@ -10,6 +11,7 @@ import { useTask } from '../ui/hooks.ts';
 import { Scan } from '../ui/QR.tsx';
 import { peer } from '../ui/Shell.tsx';
 import type { WalletProps } from './Balance.tsx';
+import { usePreviousTransfer } from './PreviousTransfer.tsx';
 
 type Props = WalletProps & { request?: string };
 
@@ -23,7 +25,11 @@ export function NewTransfer({ wallet, payer, status, request, setDeposit }: Prop
   const [imported, setImported] = useState(false);
   const keepDraft = useRef(false);
   const job = useTask();
+  const previous = usePreviousTransfer(wallet.id, recipient, value, memo);
   const missing = imported && balance !== undefined ? amountOf(value) - balance : 0n;
+  useLayoutEffect(() => {
+    if (previous.review && job.error === payerBusy) job.clear();
+  }, [Boolean(previous.review), job.error]);
 
   function clearDetails() {
     setImported(false);
@@ -64,16 +70,21 @@ export function NewTransfer({ wallet, payer, status, request, setDeposit }: Prop
   }, [request]);
 
   function prepare() {
+    if (previous.review) return;
     void job.run(async progress => {
       const amount = amountOf(value);
       checkAccount(recipient);
       stellarMemo(memo);
       ensure(balance !== undefined && balance >= amount, 'Add USDC or reduce the amount to fit your balance.');
-      const { plan } = await seal(payer, wallet, { amount, recipient, memo }, ledgers, progress,
-        (p, setup) => remember(p, { setup }));
-      const route = `#transfer/${plan.transit}`;
-      if (request !== undefined) location.replace(route);
-      else location.hash = route;
+      const payment = { amount, recipient, memo };
+      await withIdlePayer(payer, async () => {
+        if (!previous.check(payment)) return;
+        const { plan } = await seal(payer, wallet, payment, ledgers, progress,
+          (p, setup) => remember(p, { setup }));
+        const route = `#transfer/${plan.transit}`;
+        if (request !== undefined) location.replace(route);
+        else location.hash = route;
+      });
     });
   }
 
@@ -131,7 +142,7 @@ export function NewTransfer({ wallet, payer, status, request, setDeposit }: Prop
         </div>
       </fieldset>
       <Alert text={job.error} />
-      {missing > 0n && !job.busy ? <>
+      {!job.busy && previous.review ? previous.review : missing > 0n && !job.busy ? <>
         <button type="button" class="btn" onClick={() => setDeposit(decimal(missing))}>
           Add {decimal(missing)} USDC to wallet<ArrowRight size={17} />
         </button>
