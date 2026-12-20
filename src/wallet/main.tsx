@@ -1,0 +1,55 @@
+import { useState } from 'preact/hooks';
+import { devicePayer } from '../browser/device.ts';
+import { disconnect, remember, walletRecord } from '../browser/journal.ts';
+import { signChallenge } from '../browser/passkey.ts';
+import { fund } from '../protocol/fund.ts';
+import { walletBalance } from '../stellar/network.ts';
+import type { Payer } from '../stellar/submit.ts';
+import type { Wallet } from '../stellar/wallet.ts';
+import { Activity } from '../ui/Activity.tsx';
+import { Alert, Busy } from '../ui/common.tsx';
+import { useLive, useRoute } from '../ui/hooks.ts';
+import { mount } from '../ui/mount.tsx';
+import { Receive } from '../ui/Receive.tsx';
+import { Shell } from '../ui/Shell.tsx';
+import { Transfer } from '../ui/Transfer.tsx';
+import { Balance } from './Balance.tsx';
+import { Connect } from './Connect.tsx';
+import { NewTransfer } from './NewTransfer.tsx';
+
+function Dashboard({ wallet, payer }: { wallet: Wallet; payer: Payer }) {
+  const { data, error, refresh } = useLive(() => walletBalance(wallet.id), wallet.id, 12_000);
+  return <div class="stack loose">
+    <h1>Passkey wallet</h1>
+    <div class="columns wallet-dashboard">
+      <div class="stack">
+        <Balance wallet={wallet} payer={payer} balance={data} error={error} refresh={refresh} />
+        <Activity wallet={wallet.id} compact />
+      </div>
+      <NewTransfer wallet={wallet} payer={payer} balance={data} />
+    </div>
+  </div>;
+}
+
+function App() {
+  const route = useRoute();
+  const [wallet, setWallet] = useState(walletRecord);
+  const { data: payer, error, refresh } = useLive(() => devicePayer('wallet'), 'wallet');
+  function leave() {
+    disconnect();
+    setWallet(undefined);
+    location.hash = '';
+  }
+  return <Shell route={route} disconnect={wallet ? leave : undefined}>
+    {!wallet ? <Connect connected={setWallet} payer={payer} error={error} /> :
+      !payer ? error ? <Alert text={error} retry={refresh} /> : <Busy step="Opening your wallet" /> :
+        route === 'receive' ? <Receive payer={payer} /> :
+          route === 'activity' ? <Activity wallet={wallet.id} /> :
+            route.startsWith('transfer/') ?
+              <Transfer id={route.slice(9)} key={route} payer={payer} sender approve={async (plan, progress) => {
+                await fund(payer, wallet, plan, signChallenge, progress, id => remember(plan, { fund: id }));
+              }} /> : <Dashboard wallet={wallet} payer={payer} />}
+  </Shell>;
+}
+
+mount(<App />);
