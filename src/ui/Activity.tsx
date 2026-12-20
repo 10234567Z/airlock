@@ -1,6 +1,6 @@
 import { ArrowUpRight, ChevronRight, Clock3, History } from 'lucide-preact';
-import { useState } from 'preact/hooks';
-import { recent } from '../browser/journal.ts';
+import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import { recent, watchTransfers } from '../browser/journal.ts';
 import type { Plan } from '../core/code.ts';
 import { decimal } from '../core/values.ts';
 import { inspect, type Phase } from '../protocol/state.ts';
@@ -14,7 +14,9 @@ export const status: Record<Phase, string> = {
 };
 
 function ActivityRow({ plan, date }: { plan: Plan; date: number }) {
-  const { data, error } = useLive(() => inspect(plan, false), plan.transit, 20_000, state => state.closed);
+  // Another tab may see the saved instructions before setup reaches Stellar.
+  const interval = Date.now() - date < 60_000 ? 5_000 : 20_000;
+  const { data, error } = useLive(() => inspect(plan, false), plan.transit, interval, state => state.closed);
   return <a class="activity-row" href={`#transfer/${plan.transit}`}>
     <span class="round"><ArrowUpRight size={18} /></span>
     <div class="grow">
@@ -35,7 +37,12 @@ function ActivityRow({ plan, date }: { plan: Plan; date: number }) {
 export function Activity({ wallet, compact = false }: { wallet?: string; compact?: boolean }) {
   const [page, setPage] = useState(0);
   const size = compact ? 3 : 6;
-  const items = recent(wallet);
+  const [revision, update] = useState(0);
+  useLayoutEffect(() => watchTransfers(() => update(n => n + 1)), []);
+  const items = useMemo(() => recent(wallet), [revision, wallet]);
+  useLayoutEffect(() => {
+    if (page && page * size >= items.length) setPage(0);
+  }, [page, size, items.length]);
   return <section class="panel stack recent">
     <div class="between">
       {compact ? <h2 class="row"><History size={19} />Recent transfers</h2> : <h1>Transfer activity</h1>}

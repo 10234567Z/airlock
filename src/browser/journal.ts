@@ -11,6 +11,7 @@ const prefix = typeof AIRLOCK_RELAY !== 'undefined' && AIRLOCK_RELAY
   ? 'airlock:relay:testnet:' : 'airlock:testnet:';
 const transferKey = `${prefix}transfer:`;
 const walletKey = `${prefix}wallet`;
+const journal = new EventTarget();
 
 export class StorageError extends Error {
   constructor() {
@@ -127,6 +128,7 @@ export function remember(plan: Plan, additions: Stored['hashes'] = {}) {
     code, savedAt: old && validDate(old.savedAt) ? old.savedAt : Date.now(),
     hashes: { ...old?.hashes, ...additions },
   });
+  journal.dispatchEvent(new Event('save'));
 }
 
 export function findTransfer(id: string) {
@@ -162,6 +164,11 @@ export function watchTransfers(refresh: () => void) {
   const changed = (event: StorageEvent) => {
     if (event.key === null || event.key.startsWith(transferKey)) refresh();
   };
+  // The browser only delivers storage events to other windows.
+  journal.addEventListener('save', refresh);
   window.addEventListener('storage', changed);
-  return () => window.removeEventListener('storage', changed);
+  return () => {
+    journal.removeEventListener('save', refresh);
+    window.removeEventListener('storage', changed);
+  };
 }
