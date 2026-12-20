@@ -1,0 +1,115 @@
+import { ArrowLeft, ArrowUpRight, CircleCheck, Fingerprint, RefreshCw } from 'lucide-preact';
+import { useState } from 'preact/hooks';
+import { findTransfer, remember } from '../browser/journal.ts';
+import type { Plan } from '../core/code.ts';
+import { decimal } from '../core/values.ts';
+import { relay } from '../protocol/relay.ts';
+import { inspect, nextInstruction, type Phase, type Snapshot } from '../protocol/state.ts';
+import { bump, type Payer, type Progress } from '../stellar/submit.ts';
+import { status } from './Activity.tsx';
+import { Alert, Busy } from './common.tsx';
+import { useLive, useTask } from './hooks.ts';
+import { QR } from './QR.tsx';
+import { Instructions, Receipt } from './Receipt.tsx';
+import { peer } from './Shell.tsx';
+
+const guidance: Record<Phase, string> = {
+  prepared: 'Check the full address, memo type and amount. Approval moves your USDC into the locked account.',
+  ready: 'Deliver here or give the QR to another device. Anyone with the code can see the details and submit this exact payment.',
+  waiting: 'Delivery is no longer available. The USDC stays locked until the return ledger.',
+  returnable: 'The delivery window closed. Submit a return to send the USDC back to the original passkey wallet.',
+  delivered: 'Stellar confirmed the classic payment. A third party may take longer to credit its own records.',
+  returned: 'Stellar confirmed the return to the original passkey wallet.',
+  expired: 'The approval window closed without a funded transfer. No USDC was sent.',
+};
+
+type Props = {
+  id: string;
+  payer: Payer;
+  sender?: boolean;
+  approve?: (plan: Plan, progress: Progress) => Promise<void>;
+};
+
+function Ledger({ state, plan }: { state: Snapshot; plan: Plan }) {
+  const left = Math.max(0, plan.cutoff - state.ledger);
+  return <div class="ledger-info stack tight">
+    <div class="between small">
+      <span>Ledger #{state.ledger}</span>
+      <strong>{left ? `${left} until return` : 'Window closed'}</strong>
+    </div>
+    <progress max={plan.cutoff - plan.born} value={left} aria-label="Ledgers until return" />
+  </div>;
+}
+
+export function Transfer({ id, payer, sender, approve }: Props) {
+  const { plan, code, hashes } = findTransfer(id);
+  const [finished, setFinished] = useState(false);
+  const job = useTask();
+  const { data, error, refresh } = useLive(async () => {
+    const result = await inspect(plan);
+    if (result.closed) setFinished(true);
+    return result;
+  }, id, finished ? 0 : 5000);
+  const { phase, action } = data ?? {};
+  const canSign = phase === 'prepared' && approve && (data?.ledger ?? 0) + 3 < plan.cutoff;
+  const share = data ? data.held > 0n : Boolean(hashes.fund);
+  const button = action === 'deliver' ? 'Deliver payment' : action === 'return' ?
+    'Return to wallet' : 'Release reserve';
+
+  function execute(reviewed: Snapshot) {
+    void job.run(async progress => {
+      try {
+        if (reviewed.phase === 'prepared') {
+          await approve?.(plan, progress);
+        } else if (reviewed.action) {
+          const kind = reviewed.action;
+          await relay(payer, plan, reviewed, progress, hash => remember(plan, { [kind]: hash }));
+        }
+      } finally {
+        refresh();
+      }
+    });
+  }
+
+  return <div class="stack transfer">
+    <div class="between wrap">
+      <a href="#" class="row link"><ArrowLeft size={17} />Back to {sender ? 'wallet' : 'relay'}</a>
+      <button class="row link" disabled={job.busy} onClick={refresh}><RefreshCw size={15} />Refresh status</button>
+    </div>
+    <h1>{phase ? status[phase] : 'Transfer details'}</h1>
+    <div class="columns">
+      <div class="stack">
+        <Instructions plan={plan} state={data} />
+        <Receipt events={data?.events ?? []} hashes={hashes} />
+      </div>
+      <div class="panel stack actions">
+        <Alert text={error} retry={refresh} />
+        {!data && !error && <Busy step="Verifying on Stellar Testnet" />}
+        {data && phase && <>
+          {data.closed || ['delivered', 'returned'].includes(phase) ?
+            <div class="note row"><CircleCheck size={21} />{guidance[phase]}</div> :
+            <p>{guidance[phase]}</p>}
+          {!data.closed && !['delivered', 'returned'].includes(phase) && <Ledger state={data} plan={plan} />}
+          {phase === 'prepared' && !canSign && <div class="note">
+            {approve ? 'Too close to expiry to approve. Prepare a new transfer.' : 'Only the original wallet can fund this transfer.'}
+          </div>}
+          {phase === 'returnable' && <span class="hint">Return attempt {(data.attempt ?? 0) + 1} of 3</span>}
+          {action === 'close' && <p class="small">Close the empty transfer account to release its XLM reserve to the sponsor.</p>}
+          {data.closed && <p class="small">Transfer account closed. Reserve released.</p>}
+          {(action || canSign) && <button class="btn" disabled={job.busy} onClick={() => execute(data)}>
+            {job.busy ? <Busy step={job.step} /> : canSign ?
+              <><Fingerprint size={19} />Approve with passkey</> : <>{button}<ArrowUpRight size={17} /></>}
+          </button>}
+          {action && <p class="hint">This device pays up to {decimal(BigInt(bump(payer, nextInstruction(plan, data)).fee))} Testnet XLM in fees.</p>}
+        </>}
+        <Alert text={job.error} />
+        {share && <>
+          <QR code={code} name={id} />
+          {sender && <a class="btn secondary" target="_blank" rel="noreferrer" href={`${peer}#open/${code}`}>
+            Open in relay<ArrowUpRight size={17} />
+          </a>}
+        </>}
+      </div>
+    </div>
+  </div>;
+}

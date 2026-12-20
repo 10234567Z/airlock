@@ -1,0 +1,23 @@
+.transfer { align-self: start; }
+.transfer .columns { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+.transfer .record .hint { margin-top: 6px; }
+.transfer .record .failure { color: #913b1d; margin-top: 6px; }
+.transfer .memo { white-space: pre-wrap; }
+.proof { padding-top: 16px; border-top: 1px solid var(--line); }
+.proof summary { display: flex; align-items: center; gap: 7px; }
+.proof summary::after { content: "+"; margin-left: auto; font-size: 18px; }
+.proof[open] summary::after { content: "−"; }
+.proof p { font-size: 13px; }
+.actions .qr { padding-top: 18px; border-top: 1px solid var(--line); }
+.actions .hint { text-align: center; }
+.ledger-info { background: var(--paper); padding: 15px; border-radius: 12px; }
+.ledger-info progress { width: 100%; accent-color: var(--green); height: 7px; border: 0; border-radius: 9px; overflow: hidden; }
+.ledger-info progress::-webkit-progress-bar { background: #dae3dc; }
+.ledger-info progress::-webkit-progress-value { background: var(--green); border-radius: 9px; }
+@media (max-width: 760px) {
+  .transfer .columns { grid-template-columns: 1fr; }
+  .transfer .columns > div:first-child { display: contents; }
+  .transfer .columns > div:first-child > section:nth-child(2) { order: 3; }
+  .transfer .stack { gap: 14px; }
+  .transfer .stack.tight { gap: 6px; }
+}
