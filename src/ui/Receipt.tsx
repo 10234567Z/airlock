@@ -16,7 +16,7 @@ export function Receipt({ events, hashes }: { events: Event[]; hashes: Stored['h
   const unconfirmed = Object.values(hashes).filter(hash => !events.some(e => e.hash === hash));
   return <section class="panel stack">
     <h2 class="row"><FileCheck2 size={19} />Testnet receipts</h2>
-    {!events.length && <p class="small">No matching transactions indexed by Horizon yet.</p>}
+    {!events.length && <p class="small">No verified transaction history available yet.</p>}
     {events.map(event => <div class="record" key={event.hash}>
       <div class="between wrap">
         <strong class="row small">
