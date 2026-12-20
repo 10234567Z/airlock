@@ -8,6 +8,10 @@
     "node": ">=22.18.0"
   },
   "scripts": {
+    "start": "node scripts/start.mjs",
+    "wallet": "node scripts/start.mjs wallet",
+    "relay": "node scripts/start.mjs relay",
+    "build": "node scripts/build.mjs",
     "check": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "lock": "node scripts/format-lock.mjs"
