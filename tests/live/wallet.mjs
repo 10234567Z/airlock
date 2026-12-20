@@ -50,11 +50,16 @@ export async function createWallet(page, total) {
   return id;
 }
 
-export async function request(receiver, amount) {
+export async function request(receiver, amount, textMemo) {
   await receiver.getByRole('link', { name: 'Receive' }).click();
   await click(receiver, 'Enable USDC deposits');
   await receiver.getByLabel('Amount').fill(decimal(amount));
-  await click(receiver, 'Generate a memo ID');
+  if (textMemo) {
+    await click(receiver, 'Text');
+    await receiver.getByLabel('Deposit memo').fill(textMemo);
+  } else {
+    await click(receiver, 'Generate a memo ID');
+  }
   await click(receiver, 'Create request');
   const qr = receiver.locator('.qr img');
   await qr.waitFor();
@@ -64,10 +69,16 @@ export async function request(receiver, amount) {
   assert.equal(await receiver.locator('.qr textarea').inputValue(), text);
   const url = await receiver.getByRole('link', { name: 'Open request in wallet' }).evaluate(link => link.href);
   assert.equal(new URL(url).hash, `#pay/${text}`);
-  const filename = `${output}/request.png`;
-  await qr.screenshot({ path: filename });
+  const filename = `${output}/${textMemo ? 'text-request' : 'request'}.png`;
+  if (textMemo) {
+    const [file] = await Promise.all([receiver.waitForEvent('download'), receiver.getByText('Save QR').click()]);
+    await file.saveAs(filename);
+  } else {
+    await qr.screenshot({ path: filename });
+  }
   const payment = parseRequest(text);
   assert.equal(payment.amount, amount);
+  if (textMemo) assert.deepEqual(payment.memo, { type: 'text', value: textMemo });
   assert.equal((await classic(payment.recipient)).line.balance, 0n);
   console.log('Classic receiver', payment.recipient);
   return { filename, payment, url };

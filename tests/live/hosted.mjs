@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { randomInt, randomUUID } from 'node:crypto';
+import { verifyApproval } from '../../src/protocol/approval.ts';
+import { settlement } from '../../src/protocol/history.ts';
+import { inspect } from '../../src/protocol/state.ts';
+import { incoming, matches } from '../../src/stellar/incoming.ts';
+import { classic, walletBalance } from '../../src/stellar/network.ts';
+import { cameraFile, click, device, heading, launch, screenshot } from './devices.mjs';
+import { createWallet, prepare, request } from './wallet.mjs';
+
+// Opt-in: this test creates disposable wallets and broadcasts on Testnet.
+assert.ok(process.argv[2], 'Pass the URL of your Airlock deployment, including its final slash.');
+const site = new URL(process.argv[2]);
+assert.ok(site.pathname.endsWith('/') && !site.hash && !site.search && !site.username && !site.password);
+assert.ok(site.protocol === 'https:' || (site.protocol === 'http:' && site.hostname === 'localhost'));
+const relay = new URL('relay/', site);
+const amount = BigInt(randomInt(100_000, 1_000_000));
+const memo = `00-${randomUUID().slice(0, 7)} / café+%`;
+const browsers = [];
+const errors = [];
+const walletRequests = [];
+
+async function open(browser, url, passkey = false, listener) {
+  const page = await device(browser, url, passkey, listener);
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('response', r => {
+    if (r.status() >= 400 && r.url().startsWith(site.href)) errors.push(r.url());
+  });
+  return page;
+}
+
+try {
+  const first = await launch();
+  browsers.push(first);
+  const receiver = await open(first, relay.href);
+  const { payment, url, filename } = await request(receiver, amount, memo);
+  assert.equal(new URL(url).origin, site.origin);
+  assert.equal(new URL(url).pathname, site.pathname);
+  const wallet = await open(first, url, true);
+  await wallet.getByText(payment.recipient, { exact: true }).waitFor();
+  await wallet.getByText(memo, { exact: true }).waitFor();
+  const id = await createWallet(wallet, amount);
+  const { plan, code } = await prepare(wallet, payment, 60, 'hosted-payment', filename);
+  assert.equal(await walletBalance(id), 0n);
+  const camera = await cameraFile(wallet);
+  await wallet.context().close();
+
+  const second = await launch(camera);
+  browsers.push(second);
+  const courier = await open(second, relay.href, false, r => {
+    if (r.url().startsWith(site.href) && !r.url().startsWith(relay.href)) walletRequests.push(r.url());
+  });
+  await courier.context().grantPermissions(['clipboard-read', 'clipboard-write', 'camera']);
+  await click(courier, 'Scan QR');
+  await heading(courier, 'Ready to deliver');
+  assert.equal(await courier.locator('.memo').innerText(), memo);
+  await click(courier, 'Deliver payment');
+  await heading(courier, 'Delivered');
+  await click(courier, 'Release reserve');
+  await courier.getByText('Transfer account closed. Reserve released.', { exact: true }).waitFor();
+  await click(courier, 'Copy receipt link');
+  await courier.getByRole('button', { name: 'Copy receipt link' }).filter({ hasText: 'Copied' }).waitFor();
+  const link = await courier.evaluate(() => navigator.clipboard.readText());
+  assert.equal(link, `${relay.href}#receipt/${code}`);
+
+  const state = await inspect(plan);
+  assert.ok(state.closed);
+  const { fund, result, close } = settlement(plan, state.events);
+  assert.equal(result.kind, 'payment');
+  assert.notEqual(result.payer, plan.sponsor);
+  assert.equal(await verifyApproval(plan, fund), site.origin);
+  const actual = (await incoming(payment.recipient)).find(row => row.transaction_hash === result.hash);
+  assert.ok(actual && matches(actual, payment, plan.born));
+  assert.equal(actual.transaction.memo_bytes, Buffer.from(memo).toString('base64'));
+  assert.equal((await classic(payment.recipient)).line.balance, amount);
+  await receiver.getByText('Matching deposit', { exact: true }).waitFor();
+  await screenshot(receiver, 'hosted-received');
+  await screenshot(courier, 'hosted-settled');
+
+  const proof = await open(second, link);
+  await heading(proof, 'Payment delivered');
+  await proof.getByText('Passkey signature verified', { exact: true }).waitFor();
+  await proof.getByText(site.origin, { exact: true }).waitFor();
+  assert.equal(await proof.locator('.memo').innerText(), memo);
+  await screenshot(proof, 'hosted-receipt');
+  await screenshot(proof, 'hosted-receipt-mobile', 375, 812);
+  assert.equal(await proof.evaluate(() => localStorage.length), 0);
+  assert.deepEqual(await proof.evaluate(() => indexedDB.databases()), []);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(walletRequests, []);
+  console.log('Verified hosted transfer:', { link, approval: fund.hash, payment: result.hash, release: close.hash });
+} finally {
+  await Promise.allSettled(browsers.map(browser => browser.close()));
+}
