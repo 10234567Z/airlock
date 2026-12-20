@@ -42,6 +42,7 @@ export function stellarMemo({ type, value }: DepositMemo) {
   const bytes = new TextEncoder().encode(value);
   ensure(type === 'text' && bytes.length > 0 && bytes.length <= 28,
     'A text memo requires 1 to 28 UTF-8 bytes.');
+  ensure(!value.includes('\uFFFD'), 'Check the text encoding of the memo.');
   ensure(value === value.trim() && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value),
     'Remove hidden characters and spaces at the start or end of the memo.');
   return Memo.text(value);

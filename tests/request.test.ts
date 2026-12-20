@@ -18,3 +18,13 @@ test('request import fails closed on untrusted networks, assets or callbacks', (
     code.replace('MEMO_ID', 'MEMO_HASH'), code + '&callback=url%3Ahttps%3A%2F%2Fexample.org',
   ]) assert.throws(() => parseRequest(invalid));
 });
+
+test('a memo cannot change because of a raw plus or broken URL encoding', () => {
+  const request = requestCode({ ...plan(), memo: { type: 'text', value: 'A+B C' } });
+  const original = 'A%2BB%20C';
+  assert.ok(request.includes(original));
+  for (const invalid of ['A+B%20C', 'A%2BB C', 'A%', 'a%F', '%EE%FF', '%EF%BF%BD', 'a%00b']) {
+    assert.throws(() => parseRequest(request.replace(original, invalid)));
+  }
+  assert.equal(parseRequest(request.replace('%2B', '%2b')).memo.value, 'A+B C');
+});

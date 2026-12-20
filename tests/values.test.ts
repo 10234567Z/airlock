@@ -24,7 +24,7 @@ test('text memos preserve the exact UTF-8 string and enforce byte limits', () =>
   for (const value of ['001', 'é'.repeat(14), '订单 13']) {
     assert.equal(stellarMemo({ type: 'text', value }).value, value);
   }
-  for (const value of ['', 'a ', 'é'.repeat(15), 'a\u202e3', '\ud800', 'b\nc']) {
+  for (const value of ['', 'a ', 'é'.repeat(15), 'a\u202e3', '\ud800', 'b\nc', '\uFFFD']) {
     assert.throws(() => stellarMemo({ type: 'text', value }));
   }
 });

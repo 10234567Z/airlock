@@ -22,7 +22,14 @@ export function requestCode({ recipient, amount, memo }: Payment) {
 export function parseRequest(text: string): Payment {
   ensure(text.length <= 600 && text.startsWith(prefix) && !text.includes('#'),
     'Use an Airlock payment request or enter an address and memo.');
-  const query = new URLSearchParams(text.slice(prefix.length));
+  const raw = text.slice(prefix.length);
+  // URLSearchParams silently decodes a bare plus as a space and tolerates a
+  // partial percent escape. Neither is safe to guess in a deposit memo.
+  ensure(raw.split('&').every(pair =>
+    /^[a-z_]+=(?:[A-Za-z0-9._~*-]|%[0-9A-Fa-f]{2})+$/.test(pair) ||
+    /^network_passphrase=[^&]+$/.test(pair)),
+  'Use URL encoding in the payment request. Encode a plus as %2B and a space as %20.');
+  const query = new URLSearchParams(raw);
   ensure(query.size === fields.length && fields.every(field => query.getAll(field).length === 1),
     'Unsupported or repeated payment request fields.');
   ensure(query.get('network_passphrase') === network && query.get('asset_code') === 'USDC'
@@ -32,7 +39,6 @@ export function parseRequest(text: string): Payment {
   const recipient = query.get('destination')!;
   checkAccount(recipient);
   const memo = { type: type === 'MEMO_ID' ? 'id' as const : 'text' as const, value: query.get('memo')! };
-  ensure(!memo.value.includes('\uFFFD'), 'Check the text encoding of the memo.');
   stellarMemo(memo);
   return { recipient, amount: amountOf(query.get('amount')!), memo };
 }
