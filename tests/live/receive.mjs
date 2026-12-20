@@ -33,6 +33,60 @@ async function sendBatch(payer, { amount, recipient, memo }) {
   return { ...receipt, total, maximum: offer.maximum };
 }
 
+const match = (page, hash) => page.getByRole('status').filter({ hasText: 'Matching deposit' })
+  .locator(`a[href$="${hash}"]`);
+
+// Hold a real pre-payment history read in another tab. After the first tab
+// sees the payment, the older response must not bring back the request QR.
+async function acrossTabs(relay, url, send) {
+  const other = await relay.context().newPage();
+  const before = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  try {
+    await other.addInitScript(() => {
+      window.offeredPayment = false;
+      new MutationObserver(() => {
+        if (document.querySelector('.qr img, a[href*="#pay/"]')) window.offeredPayment = true;
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await other.route(url, async route => {
+      const read = route.fetch();
+      before.resolve(read);
+      const response = await read;
+      await release.promise;
+      await route.fulfill({ response });
+    });
+    await Promise.all([other.waitForRequest(url), other.goto(relay.url())]);
+    const earlier = await before.promise;
+    assert.equal(earlier.status(), 200);
+    assert.ok((await earlier.json())._embedded.records.every(item => item.type !== 'payment'));
+    await relay.bringToFront();
+    const batch = await send();
+    await relay.reload();
+    await match(relay, batch.hash).waitFor();
+    release.resolve();
+    await match(other, batch.hash).waitFor();
+    assert.equal(await other.evaluate(() => window.offeredPayment), false);
+    await other.unrouteAll({ behavior: 'wait' });
+
+    // Reopen with exactly that earlier response. The saved hint must hide
+    // payment controls, but cannot serve as evidence of a successful deposit.
+    await other.route(url, route => route.fulfill({ response: earlier }), { times: 1 });
+    await other.reload();
+    await other.getByRole('alert').filter({ hasText: 'A previous match is missing' }).waitFor();
+    assert.equal(await match(other, batch.hash).count(), 0);
+    assert.equal(await other.evaluate(() => window.offeredPayment), false);
+    await click(other.getByRole('alert'), 'Retry');
+    await match(other, batch.hash).waitFor();
+    assert.equal(await other.evaluate(() => window.offeredPayment), false);
+    console.log('Delayed history and reopening with an earlier page kept the paid QR hidden.');
+    return batch;
+  } finally {
+    release.resolve();
+    await other.close();
+  }
+}
+
 assert.ok(process.argv[2], 'Pass the site URL, including its final slash.');
 const site = new URL(process.argv[2]);
 assert.ok(site.pathname.endsWith('/') && (site.protocol === 'https:' || site.hostname === 'localhost'));
@@ -50,9 +104,10 @@ try {
   await click(relay, 'Copy requested memo');
   assert.equal(await relay.evaluate(() => navigator.clipboard.readText()), text);
   await screenshot(relay, 'receive-request', 320, 660);
-  const { hash, ledger, total, maximum } = await sendBatch(payer, payment);
+  const url = `${horizon}/accounts/${payment.recipient}/payments?**`;
+  const { hash, ledger, total, maximum } = await acrossTabs(relay, url, () => sendBatch(payer, payment));
   const panel = relay.getByRole('status').filter({ hasText: 'Matching deposit' });
-  const result = panel.locator(`a[href$="${hash}"]`);
+  const result = match(relay, hash);
   await result.waitFor();
   await panel.getByText(`Operation 3 · Ledger #${ledger}`, { exact: true }).waitFor();
   assert.equal(await panel.getByRole('link').count(), 1);
@@ -73,7 +128,6 @@ try {
 
   // Lose the actual history read. No replacement data is supplied. The
   // browser must offer neither a new payment nor a claim of settlement.
-  const url = `${horizon}/accounts/${payment.recipient}/payments?**`;
   await relay.route(url, route => route.abort('connectionclosed'));
   await relay.reload();
   await relay.getByText(/Payment controls are hidden/).waitFor();
@@ -85,6 +139,27 @@ try {
   await click(relay.getByRole('alert'), 'Retry');
   await result.waitFor();
   assert.equal(await relay.locator('.qr img').count(), 0);
+
+  // A deliberate new request for identical terms has a later ledger.
+  await click(relay, 'New request');
+  assert.equal(await relay.getByLabel('Amount').inputValue(), '');
+  assert.equal(await relay.getByLabel('Deposit memo').inputValue(), '');
+  await relay.getByLabel('Amount').fill(decimal(amount));
+  await click(relay, 'Text');
+  await relay.getByLabel('Deposit memo').fill(text);
+  await click(relay, 'Create request');
+  await relay.getByText('Awaiting a matching deposit').waitFor();
+  await relay.locator('.qr img').waitFor();
+  assert.equal(await result.count(), 0);
+  const editor = await relay.context().newPage();
+  await editor.goto(relay.url());
+  await click(editor, 'Edit request');
+  assert.equal(await editor.getByLabel('Amount').inputValue(), decimal(amount));
+  assert.equal(await editor.getByLabel('Deposit memo').inputValue(), text);
+  assert.equal(await relay.getByLabel('Amount').inputValue(), '');
+  assert.equal(await relay.getByLabel('Deposit memo').inputValue(), '');
+  await editor.close();
+  await relay.bringToFront();
   await setRequirement(relay, false);
   console.log('Verified only operation 3 matched, including after a lost history read.', {
     hash, ledger, memo: text, amount: decimal(amount), otherPayment: decimal(amount + 1n), recipient: payment.recipient,
