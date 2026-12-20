@@ -1,4 +1,5 @@
 import { type Plan, decode, encode } from '../core/code.ts';
+import { parseRequest } from '../core/request.ts';
 import { ensure } from '../core/values.ts';
 import type { Registration, Wallet } from '../stellar/wallet.ts';
 
@@ -28,6 +29,25 @@ export const saveRegistration = (r: Registration) => write(`${prefix}registratio
 export const clearRegistration = () => localStorage.removeItem(`${prefix}registration`);
 export const saveWallet = (wallet: Wallet) => write(`${prefix}wallet`, wallet);
 export const disconnect = () => localStorage.removeItem(`${prefix}wallet`);
+
+type ActiveRequest = { uri: string; afterLedger: number };
+
+export function activeRequest(recipient: string) {
+  const saved = read<ActiveRequest>(`${prefix}request:${recipient}`);
+  if (!saved) return;
+  try {
+    if (Number.isSafeInteger(saved.afterLedger) && saved.afterLedger > 0 &&
+        parseRequest(saved.uri).recipient === recipient) return saved;
+  } catch {
+    // Invalid local payment details must never turn into a QR code.
+  }
+}
+
+export function saveRequest(recipient: string, request?: ActiveRequest) {
+  const key = `${prefix}request:${recipient}`;
+  if (request) write(key, request);
+  else localStorage.removeItem(key);
+}
 
 export type Stored = {
   code: string;
