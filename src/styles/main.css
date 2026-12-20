@@ -2,6 +2,7 @@
 @import "./connect.css";
 @import "./fields.css";
 @import "./wallet.css";
+@import "./activity.css";
 @font-face {
   font-family: Inter;
   src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");

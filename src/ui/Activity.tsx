@@ -1,0 +1,58 @@
+import { ArrowUpRight, ChevronRight, Clock3, History } from 'lucide-preact';
+import { useState } from 'preact/hooks';
+import { recent } from '../browser/journal.ts';
+import type { Plan } from '../core/code.ts';
+import { decimal } from '../core/values.ts';
+import { inspect, type Phase } from '../protocol/state.ts';
+import { short } from './common.tsx';
+import { useLive } from './hooks.ts';
+
+export const status: Record<Phase, string> = {
+  prepared: 'Awaiting approval', ready: 'Ready to deliver', waiting: 'Waiting for expiry',
+  returnable: 'Ready to return', delivered: 'Delivered', returned: 'Returned', expired: 'Expired',
+};
+
+function ActivityRow({ plan, date }: { plan: Plan; date: number }) {
+  const { data, error } = useLive(() => inspect(plan, false), plan.transit);
+  return <a class="activity-row" href={`#transfer/${plan.transit}`}>
+    <span class="round"><ArrowUpRight size={18} /></span>
+    <div class="grow">
+      <strong>{decimal(plan.amount)} USDC</strong>
+      <div class="row small muted"><code>{short(plan.recipient)}</code>
+        <time dateTime={new Date(date).toISOString()}>{new Date(date).toLocaleDateString(undefined,
+          { month: 'short', day: 'numeric' })}</time>
+      </div>
+    </div>
+    <span class={`tag ${data?.phase ?? ''}`} title={error}>{data ? status[data.phase] :
+      error ? 'Check status' : 'Checking'}</span>
+    <ChevronRight size={15} />
+  </a>;
+}
+
+export function Activity({ wallet, compact = false }: { wallet?: string; compact?: boolean }) {
+  const [page, setPage] = useState(0);
+  const size = compact ? 3 : 6;
+  const items = recent(wallet);
+  return <section class="panel stack recent">
+    <div class="between">
+      <h2 class="row"><History size={19} />{compact ? 'Recent transfers' : 'Transfer activity'}</h2>
+      {compact && items.length > 0 && <a class="link" href="#activity">View all</a>}
+    </div>
+    {!items.length ? <div class="empty stack tight">
+      <Clock3 size={23} />
+      <strong>No transfers on this device</strong>
+      <p class="small">Transfers you {wallet ? 'prepare' : 'open'} here will appear with their Testnet status.</p>
+    </div> : <>
+      <div>
+        {items.slice(page * size, (page + 1) * size).map(item =>
+          <ActivityRow key={item.plan.transit} plan={item.plan} date={item.savedAt} />)}
+      </div>
+      {!compact && <div class="between">
+        <button class="link" disabled={!page} onClick={() => setPage(page - 1)}>Newer</button>
+        <span class="small muted">Page {page + 1} of {Math.ceil(items.length / size)}</span>
+        <button class="link" disabled={(page + 1) * size >= items.length} onClick={() => setPage(page + 1)}>Older</button>
+      </div>}
+    </>}
+    {!compact && <p class="small">Activity is saved in this browser. Select a transfer to refresh the status and inspect the on-chain receipts.</p>}
+  </section>;
+}
