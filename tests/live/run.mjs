@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomInt } from 'node:crypto';
 import { access } from 'node:fs/promises';
 import { firefox } from 'playwright-core';
+import { decode } from '../../src/core/code.ts';
 import { classic, walletBalance } from '../../src/stellar/network.ts';
 import { inbox } from '../../src/stellar/incoming.ts';
 import { verifyRequirement } from '../requirement.mjs';
@@ -9,6 +10,7 @@ import { setRequirement } from './requirement.mjs';
 import { cameraFile, device, launch, output, screenshot, service } from './devices.mjs';
 import { interruptedDeposit } from './interruption.mjs';
 import { retainedBalance } from './retained.mjs';
+import { checkOtherTab } from './repeat.mjs';
 import { checkStorage } from './storage.mjs';
 import { checkRequest, createWallet, prepare, prepareDraft, request } from './wallet.mjs';
 import { fillLine, releaseEmpty, restrictedReceiver, settle, sponsored, submitEmpty } from './checks.mjs';
@@ -53,7 +55,7 @@ try {
   assert.equal(requestURL.origin, hosted ? deployed.origin : wallet.origin);
   await checkRequest(sender, new URL(requestURL.hash, wallet.origin).href, payment);
 
-  await prepareDraft(sender, payment, 12, 'unfunded');
+  await checkOtherTab(sender, () => prepareDraft(sender, payment, 12, 'unfunded'));
   const empty = await submitEmpty(sender, limited);
   assert.equal(await walletBalance(id), total);
   const decline = await prepare(sender, {
@@ -63,7 +65,7 @@ try {
   const timeout = await prepare(sender, {
     amount: expired, recipient: payment.recipient, memo: { type: 'text', value: crypto.randomUUID().slice(0, 24) },
   }, 12, 'timeout');
-  const delivery = await prepare(sender, payment, 60, 'delivery', filename);
+  const delivery = await prepare(sender, payment, 60, 'delivery', filename, decode(empty).transit);
   const camera = firefoxRelay ? undefined : await cameraFile(sender);
   assert.equal(await walletBalance(id), 0n);
   assert.ok(sponsored((await classic(delivery.plan.sponsor)).account) > 0);

@@ -5,6 +5,7 @@ import { parseRequest, requestCode } from '../../src/core/request.ts';
 import { classic, horizon, issuer, walletBalance } from '../../src/stellar/network.ts';
 import { click, heading, output, screenshot } from './devices.mjs';
 import { setRequirement } from './requirement.mjs';
+import { retryUnfunded } from './repeat.mjs';
 
 export async function quotedXlm(modal, label) {
   const cost = await modal.getByText(label, { exact: true }).locator('..').locator('strong').innerText();
@@ -174,7 +175,7 @@ export async function checkRequest(page, url, payment) {
   assert.equal(await memo.inputValue(), payment.memo.value);
 }
 
-export async function prepareDraft(page, payment, ledgers, name, requestImage) {
+export async function prepareDraft(page, payment, ledgers, name, requestImage, retry) {
   await page.getByRole('link', { name: 'Wallet', exact: true }).click();
   await page.locator('nav a[aria-current="page"][href="#"]').waitFor();
   if (requestImage) {
@@ -190,6 +191,7 @@ export async function prepareDraft(page, payment, ledgers, name, requestImage) {
   assert.equal(amountOf(await page.getByLabel('Amount').inputValue()), payment.amount);
   assert.equal(await page.getByLabel('Recipient address').inputValue(), payment.recipient);
   assert.equal(await page.getByLabel('Deposit memo').inputValue(), payment.memo.value);
+  if (retry) await retryUnfunded(page, retry);
   await page.getByLabel('Delivery window').selectOption(String(ledgers));
   await click(page, 'Prepare transfer');
   await heading(page, 'Awaiting approval');
@@ -197,8 +199,8 @@ export async function prepareDraft(page, payment, ledgers, name, requestImage) {
   await screenshot(page, `${name}-review`);
 }
 
-export async function prepare(page, payment, ledgers, name, requestImage) {
-  await prepareDraft(page, payment, ledgers, name, requestImage);
+export async function prepare(page, payment, ledgers, name, requestImage, retry) {
+  await prepareDraft(page, payment, ledgers, name, requestImage, retry);
   await click(page, 'Approve with passkey');
   await heading(page, 'Ready to deliver');
   await screenshot(page, `${name}-ready`);

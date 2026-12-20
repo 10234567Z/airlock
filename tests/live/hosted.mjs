@@ -7,6 +7,7 @@ import { inbox, matches } from '../../src/stellar/incoming.ts';
 import { classic, walletBalance } from '../../src/stellar/network.ts';
 import { verifyRequirement } from '../requirement.mjs';
 import { cameraFile, click, device, heading, launch, screenshot } from './devices.mjs';
+import { checkPaidRequest } from './repeat.mjs';
 import { createWallet, prepare, request } from './wallet.mjs';
 
 // Opt-in: this test creates disposable wallets and broadcasts on Testnet.
@@ -44,7 +45,9 @@ try {
   const { plan, code } = await prepare(wallet, payment, 60, 'hosted-payment', filename);
   assert.equal(await walletBalance(id), 0n);
   const camera = await cameraFile(wallet);
-  await wallet.context().close();
+  const senderProfile = wallet.context();
+  await wallet.close();
+  assert.equal(senderProfile.pages().length, 0);
 
   const second = await launch(camera);
   browsers.push(second);
@@ -89,6 +92,7 @@ try {
   await screenshot(proof, 'hosted-receipt-mobile', 375, 812);
   assert.equal(await proof.evaluate(() => localStorage.length), 0);
   assert.deepEqual(await proof.evaluate(() => indexedDB.databases()), []);
+  await checkPaidRequest(senderProfile, url, plan, result.hash);
   assert.deepEqual(errors, []);
   assert.deepEqual(walletRequests, []);
   console.log('Verified hosted transfer:', { link, approval: fund.hash, payment: result.hash, release: close.hash });
