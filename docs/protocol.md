@@ -27,6 +27,28 @@ The SDK derives its Stellar Asset Contract from the asset and Testnet passphrase
 Amounts use integer stroops. Memo IDs stay decimal strings through the full
 unsigned 64-bit range. Text is limited to 28 UTF-8 bytes.
 
+## Wallet storage
+
+The wallet reads its contract instance and USDC balance from the same ledger.
+The earlier live-until ledger determines the time remaining in **Wallet
+details**. A new wallet can have an instance without a USDC balance entry.
+The shared wallet Wasm has its own lifetime. It was
+[extended separately on Testnet](https://horizon-testnet.stellar.org/transactions/127f621672a1e362031948ce38f53fdcd58a82c8be7ff8e7dfdfb57f7401256a)
+through ledger 7,902,572.
+
+**Extend storage** prepares a single `ExtendFootprintTTL` operation for
+1,555,200 ledgers from inclusion, about 90 days at five seconds per ledger.
+The browser checks the read-only keys, duration, payer and maximum fee.
+Only the wallet instance and its existing USDC balance entry may be included.
+The classic account pays the fee after confirmation. No passkey signature
+is required. Airlock reads the lifetimes again because Stellar skips missing
+or archived entries even if the transaction succeeds.
+
+The [extension for the public relay example](https://horizon-testnet.stellar.org/transactions/5affa132c3e5c00b96f1c10c36732b9a6295c9f035eb6d014ca0abd0793a2e71)
+kept both records active through ledger 7,902,670. The wallet signer and
+USDC balance stayed unchanged. An extension cannot recover archived entries.
+See Stellar's [state archival rules](https://developers.stellar.org/docs/learn/fundamentals/contract-development/storage/state-archival).
+
 ## Payment requests
 
 Receive creates an unsigned [`web+stellar:pay` request](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0007.md).

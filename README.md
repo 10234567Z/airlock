@@ -79,6 +79,13 @@ site. It cannot restore the browser's separate fee account or local history.
 The receiver must accept payments from a temporary source account. Never
 use a service that sends refunds back to the payment's source.
 
+**Keeping a wallet active.** Stellar archives expired contract records.
+Open **Wallet details** to see how long the wallet and its current USDC
+balance entry remain active. Before expiry, **Extend storage** lets you
+review the XLM fee and keep those records active for about 90 days. This
+does not change transfer deadlines. Airlock cannot restore an archived
+wallet or prevent a Testnet reset.
+
 ## Verify on Stellar
 
 These read-only receipts fetch the original transactions from Stellar. No
@@ -133,8 +140,9 @@ For browser tests, install Chromium with `npx playwright-core install chromium`
 or set `CHROME` to an existing executable. The local live test starts processes
 on ports 5273 and 5274. It recovers the wallet after erasing the test profile's
 app data and fee key and checks one deposit across two tabs, an interrupted
-confirmation and a reload. It stops the wallet, checks that HTTP connections
-fail, then verifies the memo, destination balance, returns and released reserves.
+confirmation and a reload. It extends storage and verifies the fee, new expiry
+and unchanged wallet and balance records. It stops the wallet, checks that HTTP
+connections fail, then verifies the memo, destination balance, returns and released reserves.
 Chromium provides a virtual WebAuthn authenticator and camera. The camera
 input comes from the wallet's QR; funding, exchange quotes, transactions and
 ledger reads use public Testnet services. Physical passkeys and cameras have
