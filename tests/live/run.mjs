@@ -71,6 +71,9 @@ try {
   await match.getByRole('link').waitFor();
   assert.ok((await match.getByRole('link').getAttribute('href')).endsWith(received.transaction_hash));
   assert.equal(await receiver.locator('.qr img').count(), 0);
+  await receiver.reload();
+  await match.locator(`a[href$="${received.transaction_hash}"]`).waitFor();
+  assert.equal(await receiver.getByRole('link', { name: 'Open request in wallet' }).count(), 0);
   await screenshot(receiver, 'matched-request');
   await settle(courier, decline, 'failed', limited);
   await settle(courier, timeout, 'timeout', limited);

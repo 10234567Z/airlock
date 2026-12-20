@@ -6,6 +6,7 @@ import { verifyApproval } from '../src/protocol/approval.ts';
 import { settlement as confirm } from '../src/protocol/history.ts';
 import { inspect } from '../src/protocol/state.ts';
 import { confirmation, SubmissionError } from '../src/stellar/confirmation.ts';
+import { requestedPayments } from '../src/stellar/incoming.ts';
 import { checkNetwork, horizon, issuer } from '../src/stellar/network.ts';
 
 async function read(path) {
@@ -57,6 +58,8 @@ for (const { code, outcome, settlement, failure, approvalOrigin } of records) {
     assert.equal(op.asset_issuer, issuer);
     assert.equal(op.asset_code, 'USDC');
     assert.equal(amountOf(op.amount), plan.amount);
+    assert.ok((await requestedPayments(plan, result.ledger - 1)).some(item => item.id === op.id));
+    assert.ok(!(await requestedPayments(plan, result.ledger)).some(item => item.id === op.id));
   }
   console.log(outcome, decimal(plan.amount), 'USDC', `${horizon}/transactions/${settlement}`,
     `\n  Verified passkey approval from ${approvalOrigin}`);

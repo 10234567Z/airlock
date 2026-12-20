@@ -18,6 +18,7 @@ test('only a new successful payment with the exact destination, USDC amount and 
   assert.equal(matches(row, p, p.born), false);
   for (const patch of [
     { amount: decimal(p.amount + 1n) }, { to: p.sponsor }, { type: 'path_payment_strict_receive' },
+    { from: p.recipient }, { to_muxed: 'M' },
     { asset_code: 'USD' }, { asset_issuer: p.sponsor }, { transaction_successful: false },
     ...[{ memo_type: 'text' }, { memo: String(Number(p.memo.value)) }, { hash: 'b'.repeat(64) }]
       .map(part => ({ transaction: { ...row.transaction, ...part } })),
