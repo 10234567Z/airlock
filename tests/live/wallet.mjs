@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { decode } from '../../src/core/code.ts';
 import { amountOf, decimal } from '../../src/core/values.ts';
 import { parseRequest, requestCode } from '../../src/core/request.ts';
-import { classic, horizon, issuer, walletBalance } from '../../src/stellar/network.ts';
+import { classic, horizon, issuer, server, walletBalance } from '../../src/stellar/network.ts';
 import { click, heading, output, screenshot } from './devices.mjs';
 import { setRequirement } from './requirement.mjs';
 import { retryUnfunded } from './repeat.mjs';
@@ -86,6 +86,9 @@ export async function createWallet(page, total) {
   const price = await quotedXlm(modal, 'Quoted cost');
   const maximum = await quotedXlm(modal, 'Maximum cost');
   assert.ok(maximum >= price && maximum * 100n <= price * 101n);
+  const reserve = await quotedXlm(modal, 'New trustline reserve');
+  assert.equal(reserve, BigInt((await server.getLatestLedger()).headerXdr.baseReserve));
+  await screenshot(page, 'first-quote', 320, 660);
   await click(modal, 'Confirm deposit');
   await heading(modal, 'USDC added');
   await screenshot(page, 'deposit');

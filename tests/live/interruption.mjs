@@ -40,6 +40,7 @@ export async function interruptedDeposit(page, wallet, amount, retained) {
     await modal.getByLabel('Amount').fill(decimal(amount));
     await click(modal, 'Review deposit');
     const maximum = await quotedXlm(modal, 'Maximum cost');
+    assert.equal(await modal.getByText('New trustline reserve').count(), 0);
     const buy = amount - retained;
     await modal.getByText('From classic account').locator('..').getByText(`${decimal(retained)} USDC`).waitFor();
     await modal.getByText('Buy on Stellar').locator('..').getByText(`${decimal(buy)} USDC`).waitFor();

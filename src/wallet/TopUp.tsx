@@ -58,6 +58,10 @@ export function TopUp({ wallet, payer, initial, close, refresh }: Props) {
           <div><span>Buy on Stellar</span><strong>{decimal(offer.buy)} USDC</strong></div>
           <div><span>Quoted cost</span><strong>{decimal(offer.price)} XLM</strong></div>
           <div><span>Maximum cost</span><strong>{decimal(offer.maximum)} XLM</strong></div>
+          {offer.trustReserve > 0n && <>
+            <div><span>New trustline reserve</span><strong>{decimal(offer.trustReserve)} XLM</strong></div>
+            <p class="hint">Stellar holds this XLM in your classic account while the USDC trustline is open.</p>
+          </>}
           <p class="hint">Quote valid for 60 seconds. Includes up to 1% price movement. Network fees are separate.</p>
         </>}
       </div> : balance.data?.account && <div class="details">

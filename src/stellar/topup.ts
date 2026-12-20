@@ -1,6 +1,7 @@
 import { Asset, Operation } from '@stellar/stellar-sdk';
 import { amountOf, decimal, ensure } from '../core/values.ts';
 import { classic, horizon, issuer, usdc } from './network.ts';
+import { accountXlm, baseReserve } from './reserves.ts';
 import { type Payer, type Progress, invoke, submit, transaction } from './submit.ts';
 import { transfer } from './transfer.ts';
 
@@ -11,6 +12,7 @@ export type Quote = {
   buy: bigint;
   price: bigint;
   maximum: bigint;
+  trustReserve: bigint;
   expires: number;
 };
 
@@ -49,20 +51,31 @@ async function priceOf(buy: bigint) {
   return amountOf(direct.source_amount);
 }
 
+async function funds(payer: Payer) {
+  const [{ account, line }, base] = await Promise.all([classic(payer.id), baseReserve()]);
+  ensure(account, 'Activate your Testnet account first.');
+  return {
+    account, line, trustReserve: line ? 0n : base,
+    available: accountXlm(base, account).available,
+  };
+}
+
+// Keep a 10 XLM buffer for future fees and transfer preparation, separate
+// from the new trustline's reserve and the exchange's maximum send amount.
+function checkFunds(available: bigint, trustReserve: bigint, maximum: bigint) {
+  ensure(available >= maximum + trustReserve + 100_000_000n,
+    'Leave at least 10 Testnet XLM available after the exchange and reserves. Try a smaller amount.');
+}
+
 export async function quote(payer: Payer, amount: bigint): Promise<Quote> {
-  const { account, line } = await classic(payer.id);
-  ensure(account && amount > 0n, 'Activate your Testnet account first.');
+  ensure(amount > 0n, 'Enter a positive USDC amount.');
+  const { account, line, trustReserve, available } = await funds(payer);
   const balance = line?.balance ?? 0n;
   const buy = amount > balance ? amount - balance : 0n;
   const price = buy ? await priceOf(buy) : 0n;
   const maximum = exchangeLimit(price);
-  const sponsored = account.ext.type === 'v1' && account.ext.v1.ext.type === 'v2'
-    ? account.ext.v1.ext.v2.numSponsoring : 0;
-  // Leave XLM for fees, account reserves, existing sponsorships and one more transfer.
-  const reserve = BigInt(2 + account.numSubEntries + sponsored) * 5_000_000n;
-  ensure(account.balance >= maximum + reserve + 100_000_000n,
-    'Insufficient Testnet XLM for the quote and network reserves. Try a smaller amount.');
-  return { sequence: account.seqNum, balance, amount, buy, price, maximum, expires: Date.now() + 60_000 };
+  checkFunds(available, trustReserve, maximum);
+  return { sequence: account.seqNum, balance, amount, buy, price, maximum, trustReserve, expires: Date.now() + 60_000 };
 }
 
 export type DepositStep = { stage: 'exchange' | 'deposit'; hash: string; maxTime: number };
@@ -71,9 +84,10 @@ export async function topUp(
   payer: Payer, wallet: string, offer: Quote, progress: Progress, record: (step: DepositStep) => void,
 ) {
   const { amount, buy, maximum, expires } = offer;
-  const { account, line } = await classic(payer.id);
-  ensure(account?.seqNum === offer.sequence && (line?.balance ?? 0n) === offer.balance,
+  const { account, line, trustReserve, available } = await funds(payer);
+  ensure(account.seqNum === offer.sequence && (line?.balance ?? 0n) === offer.balance && trustReserve === offer.trustReserve,
     'Your classic account changed. Check the balances and review a new quote.');
+  checkFunds(available, trustReserve, maximum);
   ensure(Date.now() < expires, 'This quote expired. Get a new price.');
   let exchange;
   if (buy > 0n) {
