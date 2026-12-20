@@ -114,6 +114,15 @@ try {
   await receipts.unroute(rpc);
   await click(unavailable, 'Retry');
   await receipts.getByText('Passkey signature verified', { exact: true }).waitFor();
+  await receipts.getByText('Inspect on-chain instructions').click();
+  const memoBytes = Buffer.from(payment.memo.value, 'utf8').toString('hex');
+  await receipts.getByText(memoBytes, { exact: true }).waitFor();
+  await reader.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: relay.origin });
+  await receipts.bringToFront();
+  for (const [name, expected] of [['Copy memo', payment.memo.value], ['Copy memo bytes', memoBytes]]) {
+    await click(receipts, name);
+    assert.equal(await receipts.evaluate(() => navigator.clipboard.readText()), expected);
+  }
   assert.deepEqual(await receipts.evaluate(() => indexedDB.databases()), []);
   console.log(`Verified ${examples.length} public receipts without creating a fee key. Rejected a changed memo type.`);
 

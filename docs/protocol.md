@@ -34,7 +34,9 @@ Airlock accepts only a fixed amount, classic destination, Circle Testnet USDC,
 explicit Testnet network passphrase and `MEMO_ID` or `MEMO_TEXT`. It rejects
 callbacks, additional fields and ambiguous memo encodings. Use `%20` for
 spaces and `%2B` for a plus. Choose text for identifiers with leading zeros.
-Opening a request never authorizes payment.
+Opening a request never authorizes payment. Before approving, use **Inspect
+on-chain instructions** to compare the exact text memo bytes in hexadecimal
+if your device cannot render a character. Receipts show the same encoding.
 
 The receiving browser saves the request and the last closed ledger at creation.
 It checks the latest 30 payment operations, including the transaction memo.
