@@ -270,8 +270,10 @@ reserve. This checks signer consumption and cleanup with zero USDC at risk.
 
 Opening a receipt requires no key or browser storage. The relay reads the
 transfer account's transactions from Horizon, checks their envelope hashes,
-fees and results, and reconstructs the setup and settlement. It checks the
-inner transaction hash for a fee bump. The code supplies the terms only.
+fees and results, and reconstructs the setup and settlement. For a fee bump
+it checks the inner transaction hash and requires both results to agree.
+Every successful transaction must have one successful result for each
+operation in the envelope, in the same order. The code supplies the terms only.
 
 The passkey check separately reads the wallet's current Wasm hash,
 administrator and signer from RPC. It rebuilds the Testnet authorization
