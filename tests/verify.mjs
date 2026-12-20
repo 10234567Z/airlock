@@ -5,6 +5,7 @@ import { amountOf, decimal } from '../src/core/values.ts';
 import { verifyApproval } from '../src/protocol/approval.ts';
 import { settlement as confirm } from '../src/protocol/history.ts';
 import { inspect } from '../src/protocol/state.ts';
+import { confirmation, SubmissionError } from '../src/stellar/confirmation.ts';
 import { checkNetwork, horizon, issuer } from '../src/stellar/network.ts';
 
 async function read(path) {
@@ -30,11 +31,18 @@ for (const { code, outcome, settlement, failure, approvalOrigin } of records) {
   await assert.rejects(verifyApproval({ ...plan, cutoff: plan.cutoff + 1 }, fund), /window/);
   assert.ok(setup.ledger <= fund.ledger && fund.ledger <= result.ledger && result.ledger <= close.ledger);
   assert.equal(result.hash, settlement);
+  assert.deepEqual(await confirmation(settlement), {
+    hash: settlement, fee: result.fee, ledger: result.ledger,
+  });
   assert.notEqual(result.payer, plan.sponsor);
   assert.equal(result.ledger < plan.cutoff, delivered);
   const failures = state.events.filter(e => e.failure);
   assert.deepEqual(failures.map(e => e.failure), failure ? [failure] : []);
-  if (failure) assert.equal(failures[0].kind, 'payment');
+  if (failure) {
+    assert.equal(failures[0].kind, 'payment');
+    await assert.rejects(confirmation(failures[0].hash),
+      error => error instanceof SubmissionError && error.included && error.code === failure);
+  }
   if (delivered) {
     const tx = await read(`transactions/${settlement}`);
     assert.equal(tx.memo_type, plan.memo.type);

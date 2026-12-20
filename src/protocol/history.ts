@@ -1,8 +1,8 @@
 import { TransactionBuilder, xdr, type Transaction } from '@stellar/stellar-sdk';
 import type { Plan } from '../core/code.ts';
 import { ensure, hex } from '../core/values.ts';
+import { checkResult, resultCode, type Receipt } from '../stellar/confirmation.ts';
 import { horizon, network } from '../stellar/network.ts';
-import { resultCode, type Receipt } from '../stellar/submit.ts';
 import { transfer } from '../stellar/transfer.ts';
 import { instructions, setupWidth } from './instructions.ts';
 import { setup } from './lock.ts';
@@ -68,17 +68,12 @@ export async function history(p: Plan): Promise<Event[]> {
     if (!match) continue;
     const payer = 'feeSource' in outer ? outer.feeSource : outer.source;
     const result = xdr.TransactionResult.fromXDR(row.result_xdr, 'base64');
-    const status = result.result;
-    if (status.type === 'txFeeBumpInnerSuccess' || status.type === 'txFeeBumpInnerFailed') {
-      ensure('innerTransaction' in outer && hex(status.innerResultPair.transactionHash.value) === innerId,
-        'The fee bump result refers to another transaction.');
-    }
-    const successful = status.type === 'txSuccess' || status.type === 'txFeeBumpInnerSuccess';
-    ensure(successful === row.successful && payer === row.fee_account &&
+    checkResult(outer, result, row.successful);
+    ensure(payer === row.fee_account &&
       String(result.feeCharged) === String(row.fee_charged), 'Inconsistent Horizon transaction result.');
     events.push({
       ...match, hash: row.hash, ledger: row.ledger, time: row.created_at,
-      payer, fee: String(result.feeCharged), failure: successful ? undefined : resultCode(result),
+      payer, fee: String(result.feeCharged), failure: row.successful ? undefined : resultCode(result),
     });
   }
   return events;
