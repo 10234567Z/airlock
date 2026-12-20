@@ -1,9 +1,9 @@
 import { ArrowDownLeft, ArrowRight, CheckCircle2, Clock3, Plus, QrCode, Shuffle } from 'lucide-preact';
-import { useState } from 'preact/hooks';
-import { activeRequest, saveRequest } from '../browser/journal.ts';
+import { useEffect, useState } from 'preact/hooks';
+import { activeRequest, saveRequest, type ActiveRequest } from '../browser/journal.ts';
 import { parseRequest, requestCode } from '../core/request.ts';
 import { amountOf, decimal, type DepositMemo } from '../core/values.ts';
-import { incoming, requestedPayments, type PaymentRecord } from '../stellar/incoming.ts';
+import { inbox, type PaymentRecord } from '../stellar/incoming.ts';
 import { checkDestination, classic } from '../stellar/network.ts';
 import { activate } from '../stellar/payer.ts';
 import type { Payer } from '../stellar/submit.ts';
@@ -12,24 +12,27 @@ import { AmountField, MemoField } from './Fields.tsx';
 import { useLive, useTask } from './hooks.ts';
 import { QR } from './QR.tsx';
 
-function Request({ id, walletURL }: { id: string; walletURL?: string }) {
-  const [active, setActive] = useState(() => activeRequest(id));
+type RequestProps = {
+  id: string;
+  walletURL?: string;
+  active?: ActiveRequest;
+  setActive: (value?: ActiveRequest) => void;
+  received?: PaymentRecord[];
+  unavailable: boolean;
+};
+
+function Request({ id, walletURL, active, setActive, received, unavailable }: RequestProps) {
   const [value, setValue] = useState('');
   const [memo, setMemo] = useState<DepositMemo>({ type: 'id', value: '' });
   const job = useTask();
-  const { data: received, error, refresh } = useLive(
-    async () => active ? requestedPayments(parseRequest(active.uri), active.afterLedger) : [],
-    active ? `${active.afterLedger}:${active.uri}` : 'inactive', active ? 10_000 : 0,
-    rows => rows.length > 0,
-  );
   if (active) {
     const request = parseRequest(active.uri);
     const matched = Boolean(received?.length);
     return <section class="panel stack">
       <h2 class="row"><QrCode size={21} />Payment request</h2>
       <p><strong>{decimal(request.amount)} USDC</strong> with memo {request.memo.type === 'id' ? 'ID' : 'text'} <bdi>{request.memo.value}</bdi></p>
-      <Alert text={error} retry={refresh} />
-      {!received && !error && <Busy step="Checking for a matching deposit" />}
+      {unavailable ? <p class="small">Payment controls are hidden until the deposit history is available.</p> :
+        !received && <Busy step="Checking for a matching deposit" />}
       {received && (received.length ? <div class="note stack tight" role="status">
         <strong class="row"><CheckCircle2 size={18} />{received.length === 1 ? 'Matching deposit' : `${received.length} matching deposits`}</strong>
         {received.map(d => <HashLink key={d.id} id={d.transaction_hash} />)}
@@ -99,9 +102,19 @@ function Inbox({ data, error, refresh }: { data?: PaymentRecord[]; error?: strin
 
 export function Receive({ payer, walletURL }: { payer: Payer; walletURL?: string }) {
   const job = useTask();
+  const [active, setActive] = useState(() => activeRequest(payer.id));
   const { data, error, refresh } = useLive(() => classic(payer.id), payer.id, 9000);
-  const inbox = useLive(async () => data?.line ? incoming(payer.id) : [],
-    data?.line ? payer.id : 'inactive', data?.line ? 10_000 : 0);
+  const key = active ? `${payer.id}:${active.afterLedger}:${active.uri}` : payer.id;
+  const history = useLive(async () => {
+    if (data?.line) return inbox(payer.id, active && parseRequest(active.uri), active?.afterLedger);
+  }, data?.line ? key : 'inactive', data?.line ? 10_000 : 0);
+  const latest = history.data?.deposits[0]?.id;
+  useEffect(() => { if (latest) refresh(); }, [latest, refresh]);
+  useEffect(() => {
+    const sync = () => setActive(activeRequest(payer.id));
+    addEventListener('storage', sync);
+    return () => removeEventListener('storage', sync);
+  }, [payer.id]);
   return <div class="stack loose">
     <div class="stack tight">
       <h1>Receive USDC</h1>
@@ -124,9 +137,10 @@ export function Receive({ payer, walletURL }: { payer: Payer; walletURL?: string
           })}>{job.busy ? <Busy step={job.step} /> : <><Plus size={17} />Enable USDC deposits</>}</button>}
           <Alert text={job.error} />
         </section>
-        {data.line && <Inbox {...inbox} />}
+        {data.line && <Inbox data={history.data?.deposits} error={history.error} refresh={history.refresh} />}
       </div>
-      {data.line ? <Request key={payer.id} id={payer.id} walletURL={walletURL} /> : <aside class="panel stack">
+      {data.line ? <Request key={payer.id} id={payer.id} walletURL={walletURL} active={active}
+        setActive={setActive} received={history.data?.received} unavailable={Boolean(history.error)} /> : <aside class="panel stack">
         <h2>Before you receive</h2>
         <p>Enable a Circle USDC trustline to get a receiving address and create payment requests. Friendbot supplies Testnet XLM if this device needs an account.</p>
       </aside>}

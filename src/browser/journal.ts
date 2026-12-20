@@ -66,13 +66,13 @@ export const clearRegistration = () => storage().removeItem(`${prefix}registrati
 export const saveWallet = (wallet: Wallet) => write(`${prefix}wallet`, wallet);
 export const disconnect = () => storage().removeItem(`${prefix}wallet`);
 
-type ActiveRequest = { uri: string; afterLedger: number };
+export type ActiveRequest = { uri: string; afterLedger: number };
 
 export function activeRequest(recipient: string) {
   const saved = read<ActiveRequest>(`${prefix}request:${recipient}`);
   if (!saved) return;
   try {
-    if (Number.isSafeInteger(saved.afterLedger) && saved.afterLedger > 0 &&
+    if (Number.isSafeInteger(saved.afterLedger) && saved.afterLedger > 0 && saved.afterLedger < 2 ** 31 &&
         parseRequest(saved.uri).recipient === recipient) return saved;
   } catch {
     // Invalid local payment details must never turn into a QR code.

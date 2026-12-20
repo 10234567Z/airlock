@@ -44,9 +44,18 @@ async function payments(account: string, query: string): Promise<PaymentRecord[]
   return (await result.json())._embedded.records;
 }
 
-export async function incoming(account: string) {
+export async function inbox(account: string, request?: Payment, afterLedger = 0) {
   const rows = await payments(account, 'order=desc&limit=30');
-  return rows.filter(item => deposit(item, account));
+  const deposits = rows.filter(item => deposit(item, account));
+  if (!request) return { deposits };
+  ensure(request.recipient === account && afterLedger > 0, 'Check the receiving account and request ledger.');
+
+  // Resolve the inbox and request against the same read. Fall back to the
+  // original request boundary when the latest page no longer covers it.
+  const recent = deposits.filter(item => matches(item, request, afterLedger));
+  const covered = rows.length < 30 || rows.at(-1)!.transaction.ledger <= afterLedger;
+  const received = recent.length || covered ? recent : await requestedPayments(request, afterLedger);
+  return { deposits, received };
 }
 
 // A moving inbox window can forget a paid request and show its QR again.

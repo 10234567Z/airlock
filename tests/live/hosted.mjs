@@ -3,7 +3,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { verifyApproval } from '../../src/protocol/approval.ts';
 import { settlement } from '../../src/protocol/history.ts';
 import { inspect } from '../../src/protocol/state.ts';
-import { incoming, matches } from '../../src/stellar/incoming.ts';
+import { inbox, matches } from '../../src/stellar/incoming.ts';
 import { classic, walletBalance } from '../../src/stellar/network.ts';
 import { cameraFile, click, device, heading, launch, screenshot } from './devices.mjs';
 import { createWallet, prepare, request } from './wallet.mjs';
@@ -69,11 +69,12 @@ try {
   assert.equal(result.kind, 'payment');
   assert.notEqual(result.payer, plan.sponsor);
   assert.equal(await verifyApproval(plan, fund), site.origin);
-  const actual = (await incoming(payment.recipient)).find(row => row.transaction_hash === result.hash);
+  const actual = (await inbox(payment.recipient)).deposits.find(row => row.transaction_hash === result.hash);
   assert.ok(actual && matches(actual, payment, plan.born));
   assert.equal(actual.transaction.memo_bytes, Buffer.from(memo).toString('base64'));
   assert.equal((await classic(payment.recipient)).line.balance, amount);
   await receiver.getByText('Matching deposit', { exact: true }).waitFor();
+  assert.equal(await receiver.locator(`a[href$="${result.hash}"]`).count(), 2);
   await screenshot(receiver, 'hosted-received');
   await screenshot(courier, 'hosted-settled');
 

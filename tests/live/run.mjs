@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomInt } from 'node:crypto';
 import { classic, walletBalance } from '../../src/stellar/network.ts';
-import { incoming } from '../../src/stellar/incoming.ts';
+import { inbox } from '../../src/stellar/incoming.ts';
 import { cameraFile, device, launch, output, screenshot, service } from './devices.mjs';
 import { interruptedDeposit } from './interruption.mjs';
 import { checkRequest, createWallet, prepare, prepareDraft, request } from './wallet.mjs';
@@ -63,7 +63,7 @@ try {
   });
   pages.push(courier);
   await settle(courier, delivery, 'delivery', limited);
-  const received = (await incoming(payment.recipient)).find(row => row.from === delivery.plan.transit);
+  const received = (await inbox(payment.recipient)).deposits.find(row => row.from === delivery.plan.transit);
   assert.equal(received.transaction.memo_type, payment.memo.type);
   assert.equal(received.transaction.memo, payment.memo.value);
   assert.equal((await classic(payment.recipient)).line.balance, payment.amount);
