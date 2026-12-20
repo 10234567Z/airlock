@@ -134,6 +134,7 @@ wallet, passkey or local storage is needed to open them.
 | [Return after two failures][cleanup] | A full trustline blocked delivery. Stellar refused to close the funded account. The relay returned 0.081864 USDC and then released the reserve. |
 | [Local wallet to public relay][remote] | The signed origin is `http://localhost:5273`. A Firefox session on the public relay paid for delivery and reserve release after the local server stopped. |
 | [Recipient with a memo requirement][required] | The receiving account [published SEP-29](https://horizon-testnet.stellar.org/transactions/fb45b29ed959becbe1829512abcf43d3041c69475e1dcce80814755c3221ae7e) before receiving 0.0883028 USDC with memo ID `4407348668952135513`. |
+| [Backup saved before approval][backup] | The wallet never received the [funding response](https://horizon-testnet.stellar.org/transactions/a24e2c8e4bac12098d00e76426d09706cef1a920b91cbd0d170770d0df2e3732). A new WebKit session loaded the backup in the public relay and delivered 0.0956108 USDC with memo ID `14275633601896468752`. |
 
 The first three receipts come from a local run with wallet
 `CCZ4JU744DNILFDMOBN75SOEPY6DXQUXRNIEADYFR5JCJH47RFGHWYH4`.
@@ -159,7 +160,8 @@ Run `npm run verify` to check the [public transfer codes](docs/receipts.json)
 against Horizon and RPC. It checks the payment terms, passkey approvals, fee
 payers and [reserve release](docs/protocol.md#fees-and-reserves) without
 submitting transactions. Testnet resets can remove accounts and history.
-Reproduce the server shutdown with the browser test below.
+The ledger records the transactions and fee payers. The browser tests below
+reproduce the server shutdown and loss of the funding response.
 
 ## Development
 
@@ -245,3 +247,4 @@ under Apache-2.0. Bundled dependency notices are available under **Licenses** in
 [cleanup]: https://10234567z.github.io/airlock/relay/#receipt/AIRLOCK:T1:GB35XKXTZSHCM47EC37OUOXZOLXPOLM7AVJ5LFGGMJHTPDFGCTKWV5F3:CBDXARHNETF7XHBTG6VNEM2B5TV6POUJARMGLOP2TM6YZ4BVCW6LNNHF:GAUX7M3G3FLHWB4W3K2KZOAMR7QWUZO6FQCRQ4B3KAC7XOALBC2BBC3R:GAVXRYQ77FYHGKBMFYCPPOJGGHMEEZZFKDHWENQB4MSN6R2KHSCADW46:0.081864:6346844:6346856:T:63623738616434322D323333332D346436372D61
 [remote]: https://10234567z.github.io/airlock/relay/#receipt/AIRLOCK:T1:GAQWJR75GPCAOFJDO3AHFK5CT3KIUSXWRHA7QZQIMDUVMOSZFLDOXJE7:CDZOGFWQLHNJYYOT4UFQEI5YPJFGAVWXG3EWTBUAZKUWUTFWS73MBIYC:GB2WVQLEJIASQ5XT6D5RINGY4XAOLHXVBJPNJY6M3BMGVMHMTSJ7C6BM:GDRTKYOKO6HJOIQDFVOSQCAUNK2XUUZQP77EVBLQHTB5JIEMFVOI4ZWT:0.0544656:6347431:6347491:I:3134343538303235363131393036303531353038
 [required]: https://10234567z.github.io/airlock/relay/#receipt/AIRLOCK:T1:GDSNVHUCI5IUBLAIK5ZYR37WK7GKYOQ3MLJ4MSJNXCCRWENY2WVFNOZE:CBSQKVUYZ6JE57RIFQQJFJU27RWZEQ5HNHX6DALUS6UGIHBNKCX2WFCF:GAMF4F2GDOOEJTJSXW7JHIMH6EOGLRFHXIYNXLKIUZT3MNUDHHJDYCQ5:GBI6XJ4BGK3IIA4ZYGKGITNWFJT2OMIGDW53WO7DESTUHWXAYQAJTS27:0.0883028:6347863:6347923:I:34343037333438363638393532313335353133
+[backup]: https://10234567z.github.io/airlock/relay/#receipt/AIRLOCK:T1:GCYASMOAKCNRURL3NVR6WIR7CJRA3ZR4DLHLX2WBXHNOBFKPPVYXXLLS:CCINFKYJDWY7YI77JDPEZP5JL7HM6SPC33SJFF4LNOFV6EOKIA37ZB6Y:GCLN5KN2F6XLOLQMTYHIHJY7WCOKVWH6YGQ37IV5NBVME5P7WILUF5DG:GCLSD3YTOUYYBJTMBOOQYVDUPSLK75DNAOPX2JUALKTRBDF2222FMKIG:0.0956108:6348948:6349008:I:3134323735363333363031383936343638373532
