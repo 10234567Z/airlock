@@ -42,8 +42,9 @@ export async function launch(camera, args = []) {
 }
 
 export async function device(browser, origin, passkey = false, onRequest) {
-  const page = await browser.newPage({ viewport: { width: 1366, height: 920 } });
-  page.setDefaultTimeout(60_000);
+  const context = await browser.newContext({ viewport: { width: 1366, height: 920 } });
+  context.setDefaultTimeout(60_000);
+  const page = await context.newPage();
   if (onRequest) page.on('request', onRequest);
   page.on('pageerror', error => console.error('Browser error:', error.message));
   if (passkey) {

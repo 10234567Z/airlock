@@ -23,7 +23,7 @@ and create a request. The public apps run in the browser and talk directly to
 Stellar. To run the wallet with its own stoppable RPC gateway, use the local setup.
 
 Install Node.js 22.18 or later and use a browser with discoverable ES256
-passkeys, IndexedDB and Web Crypto Ed25519 support. Use `localhost` for the
+passkeys, IndexedDB, Web Locks and Web Crypto Ed25519 support. Use `localhost` for the
 local apps. Internet access is required. No environment variables, API keys,
 seed phrases, local blockchain or browser extensions are needed.
 
@@ -51,8 +51,9 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
 2. Create a passkey. Select **Add USDC** and review the price.
    Airlock uses USDC in the device's classic account first, then exchanges
    Friendbot XLM for the remainder on Stellar. The purchase and deposit are
-   separate transactions. If confirmation is interrupted, use **Check previous
-   deposit** and review the balances before adding more.
+   separate transactions. Keep the tab open until both settle. If confirmation
+   is interrupted, use **Check previous deposit** and review the balances
+   before adding more.
 3. Review the filled form. You can also paste a request into **Recipient
    address**, scan its QR or enter another Testnet recipient manually.
    Requests are unsigned. Verify the address, amount and memo type with the
@@ -129,8 +130,8 @@ server shutdown with the browser test below.
 For browser tests, install Chromium with `npx playwright-core install chromium`
 or set `CHROME` to an existing executable. The local live test starts processes
 on ports 5273 and 5274. It recovers the wallet after erasing the test profile's
-app data and fee key and checks that a reload after a lost confirmation
-does not resubmit the deposit. It stops the wallet, checks that HTTP connections
+app data and fee key and checks one deposit across two tabs, an interrupted
+confirmation and a reload. It stops the wallet, checks that HTTP connections
 fail, then verifies the memo, destination balance, returns and released reserves.
 Chromium provides a virtual WebAuthn authenticator and camera. The camera
 input comes from the wallet's QR; funding, exchange quotes, transactions and

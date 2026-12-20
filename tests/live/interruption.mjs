@@ -11,9 +11,14 @@ export async function interruptedDeposit(page, wallet, amount) {
   let lost = 0;
   const rpc = '**/rpc';
   const txs = `${horizon}/transactions/*`;
-  const interrupt = route => {
+  const other = await page.context().newPage();
+  const release = Promise.withResolvers();
+  const interrupt = async route => {
     const method = route.request().postDataJSON()?.method;
     if (method === 'sendTransaction') sent++;
+    // Pause the first tab between the exchange and the deposit. A second
+    // tab can see the hash but must not clear it or start another exchange.
+    if (method === 'getTransaction' && sent === 1) await release.promise;
     if (method === 'getTransaction' && sent >= 2) {
       lost++;
       return route.abort('connectionclosed');
@@ -23,6 +28,8 @@ export async function interruptedDeposit(page, wallet, amount) {
   await page.route(rpc, interrupt);
   await page.route(txs, route => route.abort('connectionclosed'));
   try {
+    await other.goto(page.url());
+    await other.getByRole('button', { name: 'Add USDC', exact: true }).waitFor();
     await click(page, 'Add USDC');
     const modal = page.getByRole('dialog');
     await modal.getByLabel('Amount').fill(decimal(amount));
@@ -30,9 +37,17 @@ export async function interruptedDeposit(page, wallet, amount) {
     const submission = page.waitForResponse(response => response.url().endsWith('/rpc') &&
       response.request().postDataJSON().method === 'sendTransaction' && sent === 2);
     await click(modal, 'Confirm deposit');
+    await click(other, 'Check previous deposit');
+    const view = other.getByRole('dialog');
+    await view.getByText('A deposit is in progress in another tab').waitFor();
+    await view.getByText('Stellar exchange', { exact: true }).waitFor();
+    assert.equal(await view.getByRole('button', { name: 'Review balances' }).count(), 0);
+    assert.equal(await view.getByRole('button', { name: 'Confirm deposit' }).count(), 0);
+    release.resolve();
     const { result: { hash, status } } = await (await submission).json();
     assert.equal(status, 'PENDING');
     await modal.locator(`a[href$="${hash}"]`).waitFor();
+    await view.locator(`a[href$="${hash}"]`).waitFor();
     assert.equal(await modal.getByRole('button', { name: 'Confirm deposit' }).count(), 0);
     await page.unroute(txs);
     await page.reload();
@@ -41,12 +56,17 @@ export async function interruptedDeposit(page, wallet, amount) {
     assert.equal(await modal.locator('a').getAttribute('href'), `${horizon}/transactions/${hash}`);
     await screenshot(page, 'deposit-recovered');
     await click(modal, 'Review balances');
+    await view.waitFor({ state: 'hidden' });
+    await other.getByRole('button', { name: 'Add USDC', exact: true }).waitFor();
+    await other.locator('[data-balance]').filter({ hasText: decimal(before + amount) }).waitFor();
     await page.locator('[data-balance]').filter({ hasText: decimal(before + amount) }).waitFor();
     assert.equal(await walletBalance(wallet), before + amount);
     assert.equal(sent, 2, 'Only one exchange and one deposit should have been submitted.');
     assert.ok(lost >= 2, 'Both confirmation attempts must be independent of RPC.');
-    console.log('Verified deposit after interrupted confirmation and reload:', hash);
+    console.log('Verified one deposit across two tabs, interrupted confirmation and reload:', hash);
   } finally {
+    release.resolve();
+    await other.close();
     await page.unroute(rpc, interrupt);
     await page.unroute(txs);
   }

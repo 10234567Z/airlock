@@ -53,6 +53,9 @@ in its classic USDC balance. The user reviews a maximum XLM cost, including a
 If only the exchange succeeds, the USDC remains in the classic account. A new
 quote uses that balance first.
 
+The tab holds a Web Lock for the classic account across both steps. A second
+tab can follow the exchange and deposit hashes but cannot clear an active
+record or queue a competing deposit. Closing the tab releases the lock.
 Before each submission the browser saves its hash and time bound. After an
 interruption, the wallet looks up that hash in RPC and falls back to Horizon.
 It checks the returned envelope, result and fee bump inner hash when present.
