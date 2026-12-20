@@ -77,6 +77,12 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
    **Release reserve** to close the empty transfer account. **Copy receipt
    link** shares the public payment details and transaction history.
 
+**Receiving at a shared address.** In **Relay → Receive**, select **Publish
+requirement** to ask compatible wallets to include a memo. Review the Testnet
+XLM reserve and fee first. This optional [SEP-29 setting](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0029.md)
+applies to the whole address. Stellar still accepts payments without a memo.
+Use a separate payment request for each deposit to check its type and value.
+
 **Activity** stores transfer codes in this browser. Save a copy before
 leaving the device. A passkey can reopen the contract wallet on the same
 site. It cannot restore the browser's separate fee account or local history.
@@ -103,6 +109,7 @@ wallet, passkey or local storage is needed to open them.
 | [Payment from the HTTPS wallet][web] | The signed origin is `https://10234567z.github.io`. The text memo preserves its spaces, accents and punctuation. |
 | [Return after two failures][cleanup] | A full trustline blocked delivery. Stellar refused to close the funded account. The relay returned 0.081864 USDC and then released the reserve. |
 | [Local wallet to public relay][remote] | The signed origin is `http://localhost:5273`. A Firefox session on the public relay paid for delivery and reserve release after the local server stopped. |
+| [Recipient with a memo requirement][required] | The receiving account [published SEP-29](https://horizon-testnet.stellar.org/transactions/fb45b29ed959becbe1829512abcf43d3041c69475e1dcce80814755c3221ae7e) before receiving 0.0883028 USDC with memo ID `4407348668952135513`. |
 
 The first three receipts come from a local run with wallet
 `CCZ4JU744DNILFDMOBN75SOEPY6DXQUXRNIEADYFR5JCJH47RFGHWYH4`.
@@ -154,8 +161,9 @@ input comes from the wallet's QR; funding, exchange quotes, transactions and
 ledger reads use public Testnet services. Physical passkeys and cameras have
 not been tested. Screenshots stay in `test-results/`.
 
-Both payment tests compare the reviewed price limit with the exchange
-operation and actual XLM spent. Append `--minimum` after the site URL in
+Both payment tests publish the receiving account’s memo requirement and
+check it with the Stellar SDK. They compare the reviewed price limit with the
+exchange operation and actual XLM spent. Append `--minimum` after the site URL in
 `test:hosted` to send the smallest possible amount, `0.0000001` USDC.
 
 To run the shutdown test across browsers, install Firefox with
@@ -193,3 +201,4 @@ under Apache-2.0. Bundled dependency notices are available under **Licenses** in
 [web]: https://10234567z.github.io/airlock/relay/#receipt/AIRLOCK:T1:GDX6BKILZFC2THRM563XYSMDO5JQYTZODDONGDPCL3YWPO3QVCTKP4LH:CAPEIZQXUXGTE4WMSHF7HAL3UP7ZFWW43MOR4RY4T73PX4MBIO65HQQ6:GB452DBIOPVKLBCMQOCSEYCRGUFKRPSXPQOM5VXPNJIG3CLGHNLTGG3Y:GCDARZ42KX6JXJTPJ4TEAUFNSVFNSQFLULTTHPSCV46THW3LFHN3KLXW:0.0549756:6346320:6346380:T:30302D62393438303162202F20636166C3A92B25
 [cleanup]: https://10234567z.github.io/airlock/relay/#receipt/AIRLOCK:T1:GB35XKXTZSHCM47EC37OUOXZOLXPOLM7AVJ5LFGGMJHTPDFGCTKWV5F3:CBDXARHNETF7XHBTG6VNEM2B5TV6POUJARMGLOP2TM6YZ4BVCW6LNNHF:GAUX7M3G3FLHWB4W3K2KZOAMR7QWUZO6FQCRQ4B3KAC7XOALBC2BBC3R:GAVXRYQ77FYHGKBMFYCPPOJGGHMEEZZFKDHWENQB4MSN6R2KHSCADW46:0.081864:6346844:6346856:T:63623738616434322D323333332D346436372D61
 [remote]: https://10234567z.github.io/airlock/relay/#receipt/AIRLOCK:T1:GAQWJR75GPCAOFJDO3AHFK5CT3KIUSXWRHA7QZQIMDUVMOSZFLDOXJE7:CDZOGFWQLHNJYYOT4UFQEI5YPJFGAVWXG3EWTBUAZKUWUTFWS73MBIYC:GB2WVQLEJIASQ5XT6D5RINGY4XAOLHXVBJPNJY6M3BMGVMHMTSJ7C6BM:GDRTKYOKO6HJOIQDFVOSQCAUNK2XUUZQP77EVBLQHTB5JIEMFVOI4ZWT:0.0544656:6347431:6347491:I:3134343538303235363131393036303531353038
+[required]: https://10234567z.github.io/airlock/relay/#receipt/AIRLOCK:T1:GDSNVHUCI5IUBLAIK5ZYR37WK7GKYOQ3MLJ4MSJNXCCRWENY2WVFNOZE:CBSQKVUYZ6JE57RIFQQJFJU27RWZEQ5HNHX6DALUS6UGIHBNKCX2WFCF:GAMF4F2GDOOEJTJSXW7JHIMH6EOGLRFHXIYNXLKIUZT3MNUDHHJDYCQ5:GBI6XJ4BGK3IIA4ZYGKGITNWFJT2OMIGDW53WO7DESTUHWXAYQAJTS27:0.0883028:6347863:6347923:I:34343037333438363638393532313335353133

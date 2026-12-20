@@ -53,6 +53,24 @@ See Stellar's [state archival rules](https://developers.stellar.org/docs/learn/f
 
 ## Payment requests
 
+The relay can publish [SEP-29](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0029.md)
+for its classic receiving address. The device signs one `ManageData` operation
+to set `config.memo_required` to the ASCII digit `1`. The entry holds one
+base reserve until it is removed. Airlock checks the current reserve, account
+sequence and existing data before signing and reads the setting back after
+confirmation. It leaves unrecognized values untouched.
+
+Compatible wallets can detect a missing memo before submitting a payment.
+Stellar does not enforce this convention, and the flag cannot specify which
+memo to use. Airlock shows the flag during approval and always requires a memo.
+The recipient checks the exact type and value using a payment request.
+
+`npm run verify` checks the [published entry](https://horizon-testnet.stellar.org/accounts/GBI6XJ4BGK3IIA4ZYGKGITNWFJT2OMIGDW53WO7DESTUHWXAYQAJTS27/data/config.memo_required)
+and the [resulting payment](https://horizon-testnet.stellar.org/transactions/fa97570df8f3a1f5f381e69d8899efa957c042fb975402037761de1156762cb8).
+It passes two unsigned envelopes to the SDK’s `checkMemoRequired` method.
+The approved payment passes. Removing the memo causes `AccountRequiresMemoError`.
+This comparison makes no submissions.
+
 Receive creates an unsigned [`web+stellar:pay` request](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0007.md).
 Airlock accepts only a fixed amount, classic destination, Circle Testnet USDC,
 explicit Testnet network passphrase and `MEMO_ID` or `MEMO_TEXT`. It rejects

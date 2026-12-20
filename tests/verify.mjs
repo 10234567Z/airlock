@@ -9,6 +9,7 @@ import { inspect } from '../src/protocol/state.ts';
 import { confirmation, SubmissionError } from '../src/stellar/confirmation.ts';
 import { requestedPayments } from '../src/stellar/incoming.ts';
 import { checkNetwork, horizon, issuer } from '../src/stellar/network.ts';
+import { verifyRequirement } from './requirement.mjs';
 
 async function read(path) {
   const res = await fetch(`${horizon}/${path}`, { signal: AbortSignal.timeout(15_000) });
@@ -18,7 +19,7 @@ async function read(path) {
 
 await checkNetwork();
 const records = JSON.parse(await readFile(new URL('../docs/receipts.json', import.meta.url), 'utf8'));
-for (const { code, outcome, settlement, failures = [], approvalOrigin, relayPayer } of records) {
+for (const { code, outcome, settlement, failures = [], approvalOrigin, relayPayer, memoPublication } of records) {
   const plan = decode(code);
   const state = await inspect(plan);
   assert.ok(state.closed);
@@ -50,6 +51,7 @@ for (const { code, outcome, settlement, failures = [], approvalOrigin, relayPaye
       error => error instanceof SubmissionError && error.included && error.code === event.failure);
   }
   if (delivered) {
+    if (memoPublication) await verifyRequirement(plan, memoPublication);
     const tx = await read(`transactions/${settlement}`);
     assert.equal(tx.memo_type, plan.memo.type);
     assert.equal(tx.memo, plan.memo.value);
