@@ -9,8 +9,9 @@ import { classic, walletBalance } from '../../src/stellar/network.ts';
 import { verifyRequirement } from '../requirement.mjs';
 import { lostConnection, saveBackup, watchBackup } from './backup.mjs';
 import { cameraFile, click, device, heading, launch, output, screenshot } from './devices.mjs';
+import { checkedApproval, expireFunding } from './funding.mjs';
 import { checkPaidRequest } from './repeat.mjs';
-import { approveDraft, createWallet, prepareDraft, request } from './wallet.mjs';
+import { createWallet, prepareDraft, request } from './wallet.mjs';
 
 // Opt-in: this test creates disposable wallets and broadcasts on Testnet.
 assert.ok(process.argv[2], 'Pass the URL of your Airlock deployment, including its final slash.');
@@ -48,7 +49,8 @@ try {
   const backup = await saveBackup(wallet, payment, `${output}/backup.png`);
   await screenshot(wallet, 'backup-before-approval', 320, 660);
   const confirmFunding = await watchBackup(await open(first, relay.href), backup);
-  const { plan, code, filename: funded } = await approveDraft(wallet, payment, 'hosted-payment');
+  if (process.argv.includes('--expire-funding')) await expireFunding(wallet, backup.plan);
+  const { plan, code, filename: funded } = await checkedApproval(wallet, payment, backup.plan);
   await Promise.all([confirmFunding(), lostConnection(wallet, backup)]);
   assert.equal(backup.code, code);
   const [before, after] = await Promise.all([readFile(backup.filename), readFile(funded)]);
