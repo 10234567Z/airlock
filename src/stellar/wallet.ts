@@ -36,9 +36,14 @@ async function install(payer: Payer, progress: Progress) {
 }
 
 export async function readSigner(id: string) {
-  const { entries } = await server.getLedgerEntries(instanceKey(id));
-  if (!entries.length) return;
-  const data = entries[0]!.val;
+  const key = instanceKey(id);
+  const { entries, latestLedger } = await server.getLedgerEntries(key);
+  const entry = entries.find(item => item.key.toXDR('hex') === key.toXDR('hex'));
+  if (!entry || (entry.liveUntilLedgerSeq !== undefined && entry.liveUntilLedgerSeq < latestLedger)) return;
+  return walletSigner(id, entry.val);
+}
+
+export function walletSigner(id: string, data: xdr.LedgerEntryData) {
   ensure(data.type === 'contractData' && data.contractData.val.type === 'scvContractInstance',
     'Invalid wallet instance.');
   const { executable, storage } = data.contractData.val.instance;
