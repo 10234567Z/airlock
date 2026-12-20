@@ -88,6 +88,7 @@ try {
     // damaged local records without affecting the other application.
     saved.plan = {};
     saved.hashes = { fund: '../bad-hash' };
+    saved.savedAt = 'unknown';
     localStorage.setItem(key, JSON.stringify(saved));
     localStorage.setItem('airlock:testnet:wallet', '{');
     localStorage.setItem('airlock:testnet:registration', '{}');
@@ -95,6 +96,15 @@ try {
   await courier.reload();
   await heading(courier, 'Delivered');
   assert.equal(await courier.getByText('Unconfirmed hash').count(), 0);
+  await courier.goto(`${relay.href}#activity`);
+  await courier.getByRole('link').filter({ hasText: 'Delivered' }).waitFor();
+  assert.equal(await courier.locator('.activity-row time').count(), 0);
+  await courier.evaluate(() => {
+    const key = Object.keys(localStorage).find(k => k.startsWith('airlock:relay:testnet:transfer:'));
+    localStorage.setItem(key, JSON.stringify({ code: 'incomplete' }));
+  });
+  await courier.goto(`${relay.href}#open/${examples[0].code}`);
+  await heading(courier, 'Delivered');
   await wallet.reload();
   await wallet.getByRole('button', { name: 'Use existing passkey' }).waitFor();
   await courier.goto(`${relay.href}#transfer/missing`);

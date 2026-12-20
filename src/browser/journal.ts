@@ -93,11 +93,20 @@ export type Stored = {
 
 const validDate = (time: number) => Number.isSafeInteger(time) && time > 0 && time <= 8.64e15;
 
+function savedPlan(item?: Stored) {
+  if (typeof item?.code !== 'string') return;
+  try { return decode(item.code); }
+  catch { return; }
+}
+
 // Store the code before broadcasting. Browser storage is an address book,
 // never a source of truth about whether a payment succeeded.
 export function remember(plan: Plan, additions: Stored['hashes'] = {}) {
   const key = transferKey + plan.transit;
-  const old = read<Stored>(key);
+  const record = read<Stored>(key);
+  // Permit re-import over a corrupted record while protecting an existing
+  // valid code for the same transfer from conflicting instructions.
+  const old = savedPlan(record)?.transit === plan.transit ? record : undefined;
   const code = encode(plan);
   ensure(!old || old.code === code, 'A different code for this transfer is already stored.');
   write(key, {
@@ -112,13 +121,12 @@ export function findTransfer(id: string) {
   const { code, hashes, savedAt } = saved;
   const plan = decode(code);
   ensure(plan.transit === id, 'The saved transfer does not match this address.');
-  ensure(validDate(savedAt), 'Invalid transfer date. Import the code again.');
   const valid: Stored['hashes'] = {};
   for (const kind of ['setup', 'fund', 'deliver', 'return', 'close'] as const) {
     const value = hashes?.[kind];
     if (typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)) valid[kind] = value;
   }
-  return { plan, code, hashes: valid, savedAt };
+  return { plan, code, hashes: valid, savedAt: validDate(savedAt) ? savedAt : 0 };
 }
 
 export function recent(wallet?: string) {

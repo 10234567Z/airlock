@@ -20,8 +20,8 @@ function ActivityRow({ plan, date }: { plan: Plan; date: number }) {
     <div class="grow">
       <strong>{decimal(plan.amount)} USDC</strong>
       <div class="row small muted"><code>{short(plan.recipient)}</code>
-        <time dateTime={new Date(date).toISOString()}>{new Date(date).toLocaleDateString(undefined,
-          { month: 'short', day: 'numeric' })}</time>
+        {date > 0 && <time dateTime={new Date(date).toISOString()}>{new Date(date).toLocaleDateString(undefined,
+          { month: 'short', day: 'numeric' })}</time>}
       </div>
     </div>
     <span class={`tag ${data?.phase ?? ''}`} title={error}>{data ? status[data.phase] :
