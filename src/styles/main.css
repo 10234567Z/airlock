@@ -70,6 +70,8 @@ svg { display: block; flex: none; stroke-width: 1.85; }
 .link { font-size: 13px; font-weight: 620; color: var(--green); gap: 5px; }
 .link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .wide { width: 100%; }
+.licenses summary { font-size: 15px; overflow-wrap: anywhere; }
+.licenses pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 .alert { padding: 12px 14px; color: #913b1d; background: #fff5ec; border: 1px solid #f1d6c2; border-radius: 12px; font-size: 13px; overflow-wrap: anywhere; }
 .alert .link { flex: none; margin-left: auto; }
 .note { border-radius: 12px; font-size: 13px; line-height: 1.6; color: var(--pine); background: #edf6f0; padding: 14px 16px; }

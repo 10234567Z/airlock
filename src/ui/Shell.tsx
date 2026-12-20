@@ -52,7 +52,7 @@ export function Shell({ route, relay, disconnect, children }: Props) {
         <a href="https://github.com/10234567Z/airlock" class="row" target="_blank" rel="noreferrer">
           Source<ArrowUpRight size={14} />
         </a>
-        <a href="./licenses.txt" target="_blank" rel="noreferrer">Licenses</a>
+        <a href="./licenses.html" target="_blank" rel="noreferrer">Licenses</a>
       </div>
     </footer>
     {help && <Modal title="How Airlock works" close={() => setHelp(false)}>
