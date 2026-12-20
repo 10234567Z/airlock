@@ -41,9 +41,10 @@ export async function launch(camera) {
   });
 }
 
-export async function device(browser, origin, passkey = false) {
+export async function device(browser, origin, passkey = false, onRequest) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 920 } });
   page.setDefaultTimeout(60_000);
+  if (onRequest) page.on('request', onRequest);
   page.on('pageerror', error => console.error('Browser error:', error.message));
   if (passkey) {
     const cdp = await page.context().newCDPSession(page);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomInt } from 'node:crypto';
 import { classic, walletBalance } from '../../src/stellar/network.ts';
 import { incoming } from '../../src/stellar/incoming.ts';
-import { cameraFile, device, launch, output, service } from './devices.mjs';
+import { cameraFile, device, launch, output, screenshot, service } from './devices.mjs';
 import { createWallet, prepare, request } from './wallet.mjs';
 import { fillLine, restrictedReceiver, settle, sponsored } from './checks.mjs';
 
@@ -22,12 +22,19 @@ try {
   services.push(relay);
   const browser = await launch();
   browsers.push(browser);
-  const sender = await device(browser, wallet.origin, true);
+  let gatewayUsed = false;
+  const sender = await device(browser, wallet.origin, true, request => {
+    if (request.method() === 'POST' && request.url() === `${wallet.origin}/rpc`) gatewayUsed = true;
+  });
   const receiver = await device(browser, relay.origin);
   pages.push(sender, receiver);
-  const [id, { payment, filename }, limited] = await Promise.all([
+  const [id, { payment, filename, url }, limited] = await Promise.all([
     createWallet(sender, total), request(receiver, amount), restrictedReceiver(),
   ]);
+  assert.equal(new URL(url).origin, wallet.origin);
+  await sender.goto(url);
+  await sender.getByText(/Request imported/).waitFor();
+  assert.equal(await sender.getByLabel('Deposit memo').inputValue(), payment.memo.value);
 
   const decline = await prepare(sender, {
     amount: failed, recipient: limited.id, memo: { type: 'text', value: crypto.randomUUID().slice(0, 20) },
@@ -41,22 +48,27 @@ try {
   assert.equal(await walletBalance(id), 0n);
   assert.ok(sponsored((await classic(delivery.plan.sponsor)).account) > 0);
 
+  assert.ok(gatewayUsed, 'The wallet must use its own RPC gateway.');
   await wallet.stop();
   await sender.close();
   console.log('Wallet server stopped and HTTP connection refused. Starting a new browser.');
   const independent = await launch(camera);
   browsers.push(independent);
-  const courier = await device(independent, relay.origin);
-  pages.push(courier);
   const walletCalls = [];
-  courier.on('request', request => {
-    if (request.url().startsWith(wallet.origin)) walletCalls.push(request.url());
+  const courier = await device(independent, relay.origin, false, request => {
+    if (new URL(request.url()).origin === wallet.origin) walletCalls.push(request.url());
   });
+  pages.push(courier);
   await settle(courier, delivery, 'delivery', limited);
   const received = (await incoming(payment.recipient)).find(row => row.from === delivery.plan.transit);
   assert.equal(received.transaction.memo_type, payment.memo.type);
   assert.equal(received.transaction.memo, payment.memo.value);
   assert.equal((await classic(payment.recipient)).line.balance, payment.amount);
+  const match = receiver.getByRole('status').filter({ hasText: 'Matching deposit' });
+  await match.getByRole('link').waitFor();
+  assert.ok((await match.getByRole('link').getAttribute('href')).endsWith(received.transaction_hash));
+  assert.equal(await receiver.locator('.qr img').count(), 0);
+  await screenshot(receiver, 'matched-request');
   await settle(courier, decline, 'failed', limited);
   await settle(courier, timeout, 'timeout', limited);
   assert.equal(await walletBalance(id), total - amount);

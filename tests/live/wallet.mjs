@@ -13,14 +13,27 @@ export async function createWallet(page, total) {
   await screenshot(page, 'wallet-phone', 390, 844);
   await page.locator('.balance summary').click();
   const id = await page.locator('.balance .identifier code').first().innerText();
+  const deployer = await page.locator('.balance .identifier code').last().innerText();
   assert.equal(await walletBalance(id), 0n);
   console.log('Passkey wallet', id);
   await click(page, 'Disconnect wallet');
   await click(page, 'Disconnect');
+  // Keep the authenticator but remove this test profile's app records and fee
+  // key. Recovery must locate the contract without help from the old device.
+  await page.evaluate(async () => {
+    localStorage.clear();
+    await new Promise((resolve, reject) => {
+      const remove = indexedDB.deleteDatabase('airlock-testnet');
+      remove.onsuccess = resolve;
+      remove.onerror = remove.onblocked = reject;
+    });
+  });
+  await page.reload();
   await click(page, 'Use existing passkey');
   await heading(page, 'Passkey wallet');
   await page.locator('.balance summary').click();
   assert.equal(await page.locator('.balance .identifier code').first().innerText(), id);
+  assert.notEqual(await page.locator('.balance .identifier code').last().innerText(), deployer);
   await page.locator('.balance summary').click();
   await click(page, 'Add USDC');
   const modal = page.getByRole('dialog');
@@ -46,13 +59,18 @@ export async function request(receiver, amount) {
   const qr = receiver.locator('.qr img');
   await qr.waitFor();
   const text = await receiver.locator('.qr textarea').inputValue();
+  await receiver.reload();
+  await receiver.getByText('Awaiting a matching deposit').waitFor();
+  assert.equal(await receiver.locator('.qr textarea').inputValue(), text);
+  const url = await receiver.getByRole('link', { name: 'Open request in wallet' }).evaluate(link => link.href);
+  assert.equal(new URL(url).hash, `#pay/${text}`);
   const filename = `${output}/request.png`;
   await qr.screenshot({ path: filename });
   const payment = parseRequest(text);
   assert.equal(payment.amount, amount);
   assert.equal((await classic(payment.recipient)).line.balance, 0n);
   console.log('Classic receiver', payment.recipient);
-  return { filename, payment };
+  return { filename, payment, url };
 }
 
 export async function prepare(page, payment, ledgers, name, requestImage) {
