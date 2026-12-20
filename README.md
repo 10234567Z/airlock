@@ -4,9 +4,9 @@
 [Open relay](https://10234567z.github.io/airlock/relay/) ·
 [View a settled payment][web]
 
-Send Circle USDC from a passkey wallet to a classic Stellar account with an
-exact memo. Save a QR code so another device can finish the transfer if the
-wallet goes offline.
+Airlock is for people paying a shared Stellar deposit address from a passkey
+wallet. Send Circle USDC with an exact memo and save a QR code so another
+device can finish the transfer if the wallet goes offline.
 
 Some deposit services use [one Stellar account for many customers](https://developers.stellar.org/docs/learn/encyclopedia/transactions-specialized/pooled-accounts-muxed-accounts-memos).
 They look for a classic `payment` with a text memo or numeric ID to determine
@@ -95,6 +95,11 @@ site. It cannot restore the browser's separate fee account or local history.
 The receiver must accept payments from a temporary source account. Never
 use a service that sends refunds back to the payment's source.
 
+**Interrupted setup.** If you created a passkey and lost the connection
+before the wallet opened, select **Finish wallet setup** in the same browser
+profile. Keep the site data. Other open sign-in tabs on this site follow the
+completed setup. Disconnecting closes the wallet in those tabs too.
+
 **Fees and reserves.** Open **Wallet details** to see how much Testnet XLM
 the classic account can spend. Preparing a transfer at a base reserve of
 0.5 XLM holds 6 XLM. Stellar releases some as it consumes signers and the
@@ -159,6 +164,7 @@ Reproduce the server shutdown with the browser test below.
 | `npm run test:live` | Create Testnet accounts, stop the local wallet server and settle in a new browser. |
 | `npm run test:site -- https://10234567z.github.io/airlock/` | Verify the hosted apps and receipts without submitting transactions. |
 | `npm run test:hosted -- https://10234567z.github.io/airlock/` | Create disposable Testnet accounts and make a new payment through the public HTTPS apps. |
+| `npm run test:accounts -- https://10234567z.github.io/airlock/` | Check wallet setup, trustlines, storage and SEP-29 changes across tabs using disposable Testnet accounts. |
 
 For browser tests, install Chromium with `npx playwright-core install chromium`
 or set `CHROME` to an existing executable. The local live test starts processes
