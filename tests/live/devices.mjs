@@ -30,14 +30,14 @@ export async function service(role) {
   };
 }
 
-export async function launch(camera) {
+export async function launch(camera, args = []) {
   await mkdir(output, { recursive: true });
   return chromium.launch({
     executablePath: process.env.CHROME,
     args: camera ? [
       '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
       `--use-file-for-fake-video-capture=${camera}`,
-    ] : [],
+    ] : args,
   });
 }
 

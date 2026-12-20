@@ -1,11 +1,18 @@
 import { render, type ComponentChildren } from 'preact';
 import { useErrorBoundary } from 'preact/hooks';
+import { StorageError } from '../browser/journal.ts';
 import { Alert } from './common.tsx';
 import { message } from './hooks.ts';
 
 function Boundary({ children }: { children: ComponentChildren }) {
   const [error, reset] = useErrorBoundary();
   if (!error) return children;
+  if (error instanceof StorageError) return <main class="container stack">
+    <h1>Airlock needs site storage</h1>
+    <Alert text={error.message} />
+    <p>Keep your existing site data. Clearing it removes the fee account and saved transfer codes.</p>
+    <button class="btn" onClick={reset}>Try again</button>
+  </main>;
   return <main class="container stack">
     <h1>Airlock could not open this view</h1>
     <Alert text={message(error)} />

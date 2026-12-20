@@ -1,3 +1,4 @@
+import { StrKey } from '@stellar/stellar-sdk';
 import { type Plan, decode, encode } from '../core/code.ts';
 import { parseRequest } from '../core/request.ts';
 import { ensure } from '../core/values.ts';
@@ -10,29 +11,60 @@ const prefix = typeof AIRLOCK_RELAY !== 'undefined' && AIRLOCK_RELAY
   ? 'airlock:relay:testnet:' : 'airlock:testnet:';
 const transferKey = `${prefix}transfer:`;
 
+export class StorageError extends Error {
+  constructor() {
+    super('Allow site storage in this browser, then try again. Public receipts work without storage.');
+  }
+}
+
+export function storage() {
+  try {
+    const records = window.localStorage;
+    if (records) return records;
+  } catch {
+    // Browsers may either return null or throw when storage is disabled.
+  }
+  throw new StorageError();
+}
+
 function write(key: string, value: unknown) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    storage().setItem(key, JSON.stringify(value));
   } catch {
     throw new Error('Allow storage and free space on this device before continuing.');
   }
 }
 
 function read<T>(key: string): T | undefined {
+  const saved = storage().getItem(key);
   try {
-    const saved = localStorage.getItem(key);
     if (saved) return JSON.parse(saved);
   } catch {
-    throw new Error('Local records are unavailable. Check site storage permissions.');
+    // Do not let one damaged record block access to the rest of the journal.
   }
 }
 
-export const walletRecord = () => read<Wallet>(`${prefix}wallet`);
-export const pending = () => read<Registration>(`${prefix}registration`);
+function credential(item: Pick<Wallet, 'credentialId' | 'publicKey'>) {
+  return typeof item.publicKey === 'string' && /^04[0-9a-f]{128}$/.test(item.publicKey) &&
+    typeof item.credentialId === 'string' && /^(?:[0-9a-f]{2}){1,1023}$/.test(item.credentialId);
+}
+
+export function walletRecord() {
+  const wallet = read<Wallet>(`${prefix}wallet`);
+  if (wallet && credential(wallet) && typeof wallet.id === 'string' && StrKey.isValidContract(wallet.id)) return wallet;
+}
+
+export function pending() {
+  const item = read<Registration>(`${prefix}registration`);
+  if (item && credential(item) && typeof item.deployer === 'string' &&
+    StrKey.isValidEd25519PublicKey(item.deployer) && typeof item.salt === 'string' &&
+    /^[0-9a-f]{64}$/.test(item.salt)) return item;
+}
+
 export const saveRegistration = (r: Registration) => write(`${prefix}registration`, r);
-export const clearRegistration = () => localStorage.removeItem(`${prefix}registration`);
+export const clearRegistration = () => storage().removeItem(`${prefix}registration`);
 export const saveWallet = (wallet: Wallet) => write(`${prefix}wallet`, wallet);
-export const disconnect = () => localStorage.removeItem(`${prefix}wallet`);
+export const disconnect = () => storage().removeItem(`${prefix}wallet`);
 
 type ActiveRequest = { uri: string; afterLedger: number };
 
@@ -50,7 +82,7 @@ export function activeRequest(recipient: string) {
 export function saveRequest(recipient: string, request?: ActiveRequest) {
   const key = `${prefix}request:${recipient}`;
   if (request) write(key, request);
-  else localStorage.removeItem(key);
+  else storage().removeItem(key);
 }
 
 export type Stored = {
@@ -58,6 +90,8 @@ export type Stored = {
   savedAt: number;
   hashes: Partial<Record<'setup' | 'fund' | 'deliver' | 'return' | 'close', string>>;
 };
+
+const validDate = (time: number) => Number.isSafeInteger(time) && time > 0 && time <= 8.64e15;
 
 // Store the code before broadcasting. Browser storage is an address book,
 // never a source of truth about whether a payment succeeded.
@@ -67,21 +101,28 @@ export function remember(plan: Plan, additions: Stored['hashes'] = {}) {
   const code = encode(plan);
   ensure(!old || old.code === code, 'A different code for this transfer is already stored.');
   write(key, {
-    code, savedAt: old?.savedAt ?? Date.now(),
+    code, savedAt: old && validDate(old.savedAt) ? old.savedAt : Date.now(),
     hashes: { ...old?.hashes, ...additions },
   });
 }
 
 export function findTransfer(id: string) {
   const saved = read<Stored>(transferKey + id);
-  ensure(saved, 'This transfer is not on this device. Import the transfer code.');
-  const plan = decode(saved.code);
+  ensure(saved && typeof saved.code === 'string', 'This transfer is not on this device. Import the transfer code.');
+  const { code, hashes, savedAt } = saved;
+  const plan = decode(code);
   ensure(plan.transit === id, 'The saved transfer does not match this address.');
-  return { plan, ...saved };
+  ensure(validDate(savedAt), 'Invalid transfer date. Import the code again.');
+  const valid: Stored['hashes'] = {};
+  for (const kind of ['setup', 'fund', 'deliver', 'return', 'close'] as const) {
+    const value = hashes?.[kind];
+    if (typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)) valid[kind] = value;
+  }
+  return { plan, code, hashes: valid, savedAt };
 }
 
 export function recent(wallet?: string) {
-  return Object.keys(localStorage)
+  return Object.keys(storage())
     .filter(key => key.startsWith(transferKey))
     .flatMap(key => {
       try { return [findTransfer(key.slice(transferKey.length))]; }

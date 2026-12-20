@@ -61,8 +61,23 @@ try {
   await courier.getByLabel('Transfer code').fill(examples[0].code);
   await click(courier, 'Verify transfer');
   await heading(courier, 'Delivered');
+  await courier.evaluate(() => {
+    const key = `airlock:relay:testnet:transfer:${location.hash.slice('#transfer/'.length)}`;
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (!saved || localStorage.getItem(key.replace(':relay:', ':'))) throw new Error('Journal scope mismatch');
+    // Only a decoded code may contribute terms. Ignore stray fields and
+    // damaged local records without affecting the other application.
+    saved.plan = {};
+    saved.hashes = { fund: '../bad-hash' };
+    localStorage.setItem(key, JSON.stringify(saved));
+    localStorage.setItem('airlock:testnet:wallet', '{');
+    localStorage.setItem('airlock:testnet:registration', '{}');
+  });
   await courier.reload();
   await heading(courier, 'Delivered');
+  assert.equal(await courier.getByText('Unconfirmed hash').count(), 0);
+  await wallet.reload();
+  await wallet.getByRole('button', { name: 'Use existing passkey' }).waitFor();
   await courier.goto(`${relay.href}#transfer/missing`);
   await heading(courier, 'Airlock could not open this view');
   await click(courier, 'Return home');
@@ -74,4 +89,24 @@ try {
   console.log('Wallet, relay, saved transfer, error recovery and license pages verified:', site.href);
 } finally {
   await browser.close();
+}
+
+const restricted = await launch(undefined, ['--disable-local-storage']);
+try {
+  const context = await restricted.newContext();
+  observe(context);
+  const page = await context.newPage();
+  await page.goto(site.href);
+  await heading(page, 'Airlock needs site storage');
+  await click(page, 'Try again');
+  await page.getByText(/Public receipts work without storage/).waitFor();
+  await page.goto(relay.href);
+  await page.getByRole('alert').filter({ hasText: 'Allow site storage' }).waitFor();
+  await page.goto(`${relay.href}#receipt/${examples[0].code}`);
+  await page.getByText('Passkey signature verified', { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => indexedDB.databases()), []);
+  assert.deepEqual(errors, []);
+  console.log('Blocked browser storage prevents signing and leaves public receipts accessible.');
+} finally {
+  await restricted.close();
 }

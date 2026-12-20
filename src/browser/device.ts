@@ -1,4 +1,5 @@
 import { newKeys, payerFrom } from '../stellar/payer.ts';
+import { storage } from './journal.ts';
 
 // The classic payer pays network fees and can hold Testnet USDC. The passkey
 // controlling the contract wallet lives in the authenticator, outside this DB.
@@ -29,6 +30,7 @@ async function loadKeys(scope: string): Promise<CryptoKeyPair> {
 
 export async function devicePayer(scope: 'wallet' | 'relay') {
   if (!globalThis.isSecureContext) throw new Error('Open Airlock over HTTPS or localhost.');
+  storage();
   try {
     return await payerFrom(await loadKeys(scope));
   } catch {
