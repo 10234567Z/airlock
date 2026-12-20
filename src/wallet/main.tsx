@@ -17,7 +17,7 @@ import { Balance } from './Balance.tsx';
 import { Connect } from './Connect.tsx';
 import { NewTransfer } from './NewTransfer.tsx';
 
-function Dashboard({ wallet, payer }: { wallet: Wallet; payer: Payer }) {
+function Dashboard({ wallet, payer, request }: { wallet: Wallet; payer: Payer; request?: string }) {
   const { data, error, refresh } = useLive(() => walletBalance(wallet.id), wallet.id, 12_000);
   return <div class="stack loose">
     <h1>Passkey wallet</h1>
@@ -26,7 +26,7 @@ function Dashboard({ wallet, payer }: { wallet: Wallet; payer: Payer }) {
         <Balance wallet={wallet} payer={payer} balance={data} error={error} refresh={refresh} />
         <Activity wallet={wallet.id} compact />
       </div>
-      <NewTransfer wallet={wallet} payer={payer} balance={data} />
+      <NewTransfer key={request} request={request} wallet={wallet} payer={payer} balance={data} />
     </div>
   </div>;
 }
@@ -48,7 +48,8 @@ function App() {
             route.startsWith('transfer/') ?
               <Transfer id={route.slice(9)} key={route} payer={payer} sender approve={async (plan, progress) => {
                 await fund(payer, wallet, plan, signChallenge, progress, id => remember(plan, { fund: id }));
-              }} /> : <Dashboard wallet={wallet} payer={payer} />}
+              }} /> : <Dashboard wallet={wallet} payer={payer}
+                request={route.startsWith('pay/') ? route.slice(4) : undefined} />}
   </Shell>;
 }
 

@@ -1,5 +1,5 @@
 import { ArrowRight, Clock3, ScanQrCode, Send } from 'lucide-preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { remember } from '../browser/journal.ts';
 import { parseRequest } from '../core/request.ts';
 import { amountOf, checkAccount, decimal, ensure, stellarMemo, type DepositMemo } from '../core/values.ts';
@@ -8,14 +8,18 @@ import { Alert, Busy } from '../ui/common.tsx';
 import { AmountField, MemoField } from '../ui/Fields.tsx';
 import { useTask } from '../ui/hooks.ts';
 import { Scan } from '../ui/QR.tsx';
+import { peer } from '../ui/Shell.tsx';
 import type { BalanceProps } from './Balance.tsx';
 
-export function NewTransfer({ wallet, payer, balance }: Pick<BalanceProps, 'wallet' | 'payer' | 'balance'>) {
+type Props = Pick<BalanceProps, 'wallet' | 'payer' | 'balance'> & { request?: string };
+
+export function NewTransfer({ wallet, payer, balance, request }: Props) {
   const [recipient, setRecipient] = useState('');
   const [value, setValue] = useState('');
   const [memo, setMemo] = useState<DepositMemo>({ type: 'id', value: '' });
   const [ledgers, setLedgers] = useState(60);
   const [scan, setScan] = useState(false);
+  const [imported, setImported] = useState(false);
   const job = useTask();
 
   function load(text: string) {
@@ -23,15 +27,22 @@ export function NewTransfer({ wallet, payer, balance }: Pick<BalanceProps, 'wall
       checkAccount(text);
       setRecipient(text);
       setMemo({ type: 'id', value: '' });
+      setImported(false);
     } else {
       const request = parseRequest(text);
       setValue(decimal(request.amount));
       setRecipient(request.recipient);
       setMemo(request.memo);
+      setImported(true);
     }
     setScan(false);
     job.clear();
   }
+
+  // A request can fill the form only. Preparation and approval are explicit.
+  useEffect(() => {
+    if (request) void job.run(async () => load(request));
+  }, [request]);
 
   function prepare() {
     void job.run(async progress => {
@@ -52,7 +63,8 @@ export function NewTransfer({ wallet, payer, balance }: Pick<BalanceProps, 'wall
         <ScanQrCode size={17} />{scan ? 'Hide scanner' : 'Scan request'}
       </button>
     </div>
-    {scan && <Scan onCode={load} />}
+    {scan && !job.busy && <Scan onCode={load} />}
+    {imported && <div class="note">Request imported. Confirm the amount, address and memo with the recipient.</div>}
     <form onSubmit={e => { e.preventDefault(); prepare(); }}>
       <fieldset class="stack" disabled={job.busy}>
         <AmountField value={value} set={setValue} max={balance} />
@@ -67,7 +79,9 @@ export function NewTransfer({ wallet, payer, balance }: Pick<BalanceProps, 'wall
               e.preventDefault();
               void job.run(async () => load(pasted));
             }} />
-          <span class="hint">Paste a classic G address or a Testnet USDC payment request.</span>
+          <span class="hint">Paste a G address or payment request.{' '}
+            <a class="link" href={`${peer}#receive`} target="_blank" rel="noreferrer">Create a request</a>
+          </span>
         </div>
         <MemoField memo={memo} set={setMemo} />
         <div class="field">

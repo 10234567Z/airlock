@@ -4,7 +4,7 @@ import { Alert, Busy } from '../ui/common.tsx';
 import { useLive, useRoute } from '../ui/hooks.ts';
 import { mount } from '../ui/mount.tsx';
 import { Receive } from '../ui/Receive.tsx';
-import { Shell } from '../ui/Shell.tsx';
+import { peer, Shell } from '../ui/Shell.tsx';
 import { Transfer } from '../ui/Transfer.tsx';
 import { FeeAccount } from './FeeAccount.tsx';
 import { Import } from './Import.tsx';
@@ -14,7 +14,7 @@ function App() {
   const { data: payer, error, refresh } = useLive(() => devicePayer('relay'), 'relay');
   function page() {
     if (!payer) return error ? <Alert text={error} retry={refresh} /> : <Busy step="Opening relay" />;
-    if (route === 'receive') return <Receive payer={payer} />;
+    if (route === 'receive') return <Receive payer={payer} walletURL={peer} />;
     if (route === 'activity') return <Activity />;
     if (route.startsWith('transfer/')) return <Transfer id={route.slice(9)} key={route} payer={payer} />;
     return <div class="stack loose">

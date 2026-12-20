@@ -12,7 +12,7 @@ import { AmountField, MemoField } from './Fields.tsx';
 import { useLive, useTask } from './hooks.ts';
 import { QR } from './QR.tsx';
 
-function Request({ id, deposits }: { id: string; deposits?: PaymentRecord[] }) {
+function Request({ id, deposits, walletURL }: { id: string; deposits?: PaymentRecord[]; walletURL?: string }) {
   const [active, setActive] = useState(() => activeRequest(id));
   const [value, setValue] = useState('');
   const [memo, setMemo] = useState<DepositMemo>({ type: 'id', value: '' });
@@ -28,6 +28,10 @@ function Request({ id, deposits }: { id: string; deposits?: PaymentRecord[] }) {
         {received.map(d => <HashLink key={d.id} id={d.transaction_hash} />)}
       </div> : <div class="row small muted"><Clock3 size={16} />Awaiting a matching deposit</div>)}
       <QR code={active.uri} name="request" />
+      <a class="btn" href={`${walletURL ?? ''}#pay/${active.uri}`}
+        target={walletURL ? '_blank' : '_self'} rel="noreferrer">
+        Open request in wallet<ArrowRight size={17} />
+      </a>
       <p class="hint">Checks the last 30 payment operations for this amount and memo after ledger #{active.afterLedger}. Any sender can pay.</p>
       <button class="btn secondary" onClick={() => {
         saveRequest(id);
@@ -83,7 +87,7 @@ function Inbox({ data, error, refresh }: { data?: PaymentRecord[]; error?: strin
   </section>;
 }
 
-export function Receive({ payer }: { payer: Payer }) {
+export function Receive({ payer, walletURL }: { payer: Payer; walletURL?: string }) {
   const job = useTask();
   const { data, error, refresh } = useLive(() => classic(payer.id), payer.id, 9000);
   const inbox = useLive(async () => data?.line ? incoming(payer.id) : [],
@@ -112,7 +116,7 @@ export function Receive({ payer }: { payer: Payer }) {
         </section>
         {data.line && <Inbox {...inbox} />}
       </div>
-      {data.line ? <Request key={payer.id} id={payer.id} deposits={inbox.data} /> : <aside class="panel stack">
+      {data.line ? <Request key={payer.id} id={payer.id} walletURL={walletURL} deposits={inbox.data} /> : <aside class="panel stack">
         <h2>Before you receive</h2>
         <p>Enable a Circle USDC trustline to get a receiving address and create payment requests. Friendbot supplies Testnet XLM if this device needs an account.</p>
       </aside>}
