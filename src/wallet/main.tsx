@@ -26,7 +26,7 @@ function Dashboard({ wallet, payer, request }: { wallet: Wallet; payer: Payer; r
         <Balance wallet={wallet} payer={payer} balance={data} error={error} refresh={refresh} />
         <Activity wallet={wallet.id} compact />
       </div>
-      <NewTransfer key={request} request={request} wallet={wallet} payer={payer} balance={data} />
+      <NewTransfer request={request} wallet={wallet} payer={payer} balance={data} />
     </div>
   </div>;
 }

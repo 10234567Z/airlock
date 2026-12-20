@@ -93,6 +93,9 @@ export async function checkRequest(page, url, payment) {
   assert.equal(await memo.inputValue(), payment.memo.value);
   for (const field of [amount, address, memo]) assert.ok(await field.isDisabled());
   await click(page, 'Edit details');
+  await page.waitForURL(link => !link.hash);
+  assert.equal(await address.inputValue(), payment.recipient);
+  assert.equal(await memo.inputValue(), payment.memo.value);
   await address.fill(payment.recipient.slice(1));
   assert.equal(await memo.inputValue(), '');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -107,6 +110,12 @@ export async function checkRequest(page, url, payment) {
   await amount.fill(tooPrecise);
   assert.equal(await amount.inputValue(), tooPrecise);
   assert.equal(await page.getByRole('alert').filter({ hasText: 'single line' }).count(), 1);
+  await page.reload();
+  await address.waitFor();
+  for (const field of [amount, address, memo]) assert.equal(await field.inputValue(), '');
+  await page.goto(url);
+  await page.getByText(/Request imported/).waitFor();
+  assert.equal(await memo.inputValue(), payment.memo.value);
 }
 
 export async function prepareDraft(page, payment, ledgers, name, requestImage) {

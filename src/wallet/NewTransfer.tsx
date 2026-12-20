@@ -1,5 +1,5 @@
 import { ArrowRight, Clock3, ScanQrCode, Send } from 'lucide-preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { remember } from '../browser/journal.ts';
 import { parseRequest } from '../core/request.ts';
 import { amountOf, checkAccount, decimal, ensure, stellarMemo, type DepositMemo } from '../core/values.ts';
@@ -20,12 +20,27 @@ export function NewTransfer({ wallet, payer, balance, request }: Props) {
   const [ledgers, setLedgers] = useState(60);
   const [scan, setScan] = useState(false);
   const [imported, setImported] = useState(false);
+  const keepDraft = useRef(false);
   const job = useTask();
 
-  function load(text: string) {
+  function clearDetails() {
     setImported(false);
+    setValue('');
     setRecipient('');
     setMemo({ type: 'id', value: '' });
+    job.clear();
+  }
+
+  // An edited or superseded link must not restore the old recipient and
+  // memo on reload. Keep the current fields only for this deliberate edit.
+  function detach() {
+    if (request === undefined) return;
+    keepDraft.current = true;
+    location.replace('#');
+  }
+
+  function load(text: string) {
+    clearDetails();
     if (text.startsWith('G')) {
       checkAccount(text);
       setRecipient(text);
@@ -37,12 +52,13 @@ export function NewTransfer({ wallet, payer, balance, request }: Props) {
       setImported(true);
     }
     setScan(false);
-    job.clear();
   }
 
-  // A request can fill the form only. Preparation and approval are explicit.
-  useEffect(() => {
-    if (request) void job.run(async () => load(request));
+  // Replace the previous terms before the new request is visible.
+  useLayoutEffect(() => {
+    if (request !== undefined) void job.run(async () => load(request));
+    else if (!keepDraft.current) clearDetails();
+    keepDraft.current = false;
   }, [request]);
 
   function prepare() {
@@ -53,7 +69,9 @@ export function NewTransfer({ wallet, payer, balance, request }: Props) {
       ensure(balance !== undefined && balance >= amount, 'Add USDC or reduce the amount to fit your balance.');
       const { plan } = await seal(payer, wallet, { amount, recipient, memo }, ledgers, progress,
         (p, setup) => remember(p, { setup }));
-      location.hash = `transfer/${plan.transit}`;
+      const route = `#transfer/${plan.transit}`;
+      if (request !== undefined) location.replace(route);
+      else location.hash = route;
     });
   }
 
@@ -64,10 +82,13 @@ export function NewTransfer({ wallet, payer, balance, request }: Props) {
         <ScanQrCode size={17} />{scan ? 'Hide scanner' : 'Scan request'}
       </button>
     </div>
-    {scan && !job.busy && <Scan onCode={load} />}
+    {scan && !job.busy && <Scan onCode={text => { detach(); load(text); }} />}
     {imported && <div class="note stack tight">
       Request imported. This request is unsigned. Verify the amount, address and memo with the recipient.
-      <button type="button" class="link row" disabled={job.busy} onClick={() => setImported(false)}>
+      <button type="button" class="link row" disabled={job.busy} onClick={() => {
+        detach();
+        setImported(false);
+      }}>
         Edit details
       </button>
     </div>}
@@ -87,6 +108,7 @@ export function NewTransfer({ wallet, payer, balance, request }: Props) {
               const pasted = e.clipboardData?.getData('text').trim();
               if (!pasted?.startsWith('web+stellar:')) return;
               e.preventDefault();
+              detach();
               void job.run(async () => load(pasted));
             }} />
           <span class="hint">Paste a G address or payment request.{' '}
