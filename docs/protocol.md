@@ -200,6 +200,16 @@ signer hashes with the sponsorship effects for each example.
    enforced. Store the public instructions before broadcasting. Wait for a
    confirmed transaction before reporting settlement.
 
+Before sending the signed funding transaction, the wallet saves its hash
+and time bound. A second tab checks that record under the fee-account lock
+before opening a passkey prompt. Closing the first tab releases the lock
+but leaves the record in place. If confirmation is interrupted, the wallet
+waits for an included result or a closed ledger past the time bound. An
+explicit rejection or included failure permits another review. After a
+timeout, a new approval still requires an empty account, unused payment
+signer and enough ledgers before the transfer cutoff. Nothing is resubmitted
+automatically.
+
 ## Handoff
 
 The `AIRLOCK:T1` code carries the transfer, wallet, sponsor and recipient

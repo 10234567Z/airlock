@@ -88,8 +88,11 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
 **Lost connection during approval.** In the [relay](https://10234567z.github.io/airlock/relay/),
 select **Load image** and choose the backup. The relay checks Stellar and
 waits for funding. It cannot approve the transfer. Check this status before
-starting another payment. If the transfer expires with no funding, release
-the reserve. If it expires with USDC still locked, submit the return first.
+starting another payment. In the original browser, **Checking funding**
+means a transaction was signed and the wallet is checking whether it settled.
+If approval becomes available again, review the details before signing.
+If the transfer expires with no funding, release the reserve. If it expires
+with USDC still locked, submit the return first.
 
 **Receiving at a shared address.** In **Relay → Receive**, select **Publish
 requirement** to ask compatible wallets to include a memo. Review the Testnet
@@ -200,10 +203,14 @@ check it with the Stellar SDK. They compare the reviewed price limit with the
 exchange operation and actual XLM spent. They also check deposit and funding
 fees, the setup bid and the additional reserve against the wallet’s review.
 The hosted test compares the downloaded QR before approval and after
-funding, checks the backup during an RPC outage and verifies that the
-sender can reopen the paid request without a second deposit. Append `--minimum`
-after the site URL in `test:hosted` to send the smallest possible amount,
-`0.0000001` USDC.
+funding, checks the backup during an RPC outage and verifies that a second
+tab waits for the first approval. It reopens the paid request without a
+second deposit. Append either or both options after the site URL:
+
+- `--minimum` sends the smallest possible amount, `0.0000001` USDC.
+- `--expire-funding` drops the first signed request before it reaches
+  Stellar, reloads the wallet and waits about two minutes for the transaction
+  deadline. It then approves again and completes the payment.
 
 To run the shutdown test across browsers, install Firefox with
 `npx playwright-core install firefox` and run `npm run test:live -- --firefox-relay`.
