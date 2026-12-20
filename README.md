@@ -53,8 +53,9 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
    Airlock uses USDC in the device's classic account first, then exchanges
    Friendbot XLM for the remainder on Stellar. The purchase and deposit are
    separate transactions. Keep the tab open until both settle. If confirmation
-   is interrupted, use **Check previous deposit** and review the balances
-   before adding more.
+   is interrupted, use **Check previous deposit**. If only the exchange
+   settled, the USDC appears under your classic account. Select **Add USDC →
+   Use available** to review a deposit using that balance.
 3. Review the filled form. You can also paste a request into **Recipient
    address**, scan its QR or enter another Testnet recipient manually.
    Requests are unsigned. Verify the address, amount and memo type with the
@@ -139,10 +140,12 @@ server shutdown with the browser test below.
 For browser tests, install Chromium with `npx playwright-core install chromium`
 or set `CHROME` to an existing executable. The local live test starts processes
 on ports 5273 and 5274. It recovers the wallet after erasing the test profile's
-app data and fee key and checks one deposit across two tabs, an interrupted
-confirmation and a reload. It extends storage and verifies the fee, new expiry
-and unchanged wallet and balance records. It stops the wallet, checks that HTTP
-connections fail, then verifies the memo, destination balance, returns and released reserves.
+app data and fee key, closes a tab after an exchange and deposits the retained
+USDC. It checks that two tabs and an interrupted confirmation produce only one
+deposit for the next purchase. It extends storage and verifies the fee, new
+expiry and unchanged wallet and balance records. It stops the wallet, checks
+that HTTP connections fail, then verifies the memo, destination balance,
+returns and released reserves.
 Chromium provides a virtual WebAuthn authenticator and camera. The camera
 input comes from the wallet's QR; funding, exchange quotes, transactions and
 ledger reads use public Testnet services. Physical passkeys and cameras have

@@ -75,8 +75,19 @@ The browser gets a direct, strict-receive quote from Stellar for any shortfall
 in its classic USDC balance. The maximum XLM cost includes a 1% price allowance
 rounded down to whole stroops. Network fees are separate. An exchange and a
 wallet deposit are separate transactions.
-If only the exchange succeeds, the USDC remains in the classic account. A new
-quote uses that balance first.
+If only the exchange succeeds, the USDC remains in the classic account.
+The dashboard reads the classic trustline and the wallet balance at the same
+ledger. It displays them separately. A new quote uses the classic balance
+first.
+
+In a public Testnet run, the tab closed after a
+[purchase of 0.0385121 USDC](https://horizon-testnet.stellar.org/transactions/cf1934363d4397e4e60fadb81f063ef7c463cfaaa4ba5bf88bb414d68f310cad).
+The next tab [deposited 0.0184011 USDC](https://horizon-testnet.stellar.org/transactions/3112eccdb7fc9b3249dd8d7322cc83e7dc2f81077d34e023fad2d4682412fe1b)
+directly. For the [second deposit of 0.0292228 USDC](https://horizon-testnet.stellar.org/transactions/8f6d0ee39cfc442b87379e8ae321f2ee34ec4593a48974bb34aff1c331140a19),
+it used the remaining 0.020111 USDC and
+[bought 0.0091118 USDC](https://horizon-testnet.stellar.org/transactions/fa46332c80f61375e9508657a97eda4428f8665a171c9903f2728efa29bc0f4f).
+The wallet then [paid its own classic account](https://horizon-testnet.stellar.org/transactions/b52b224a2dccf1ec2ffcd0efc2911a17672ce8de6d97a325fbb1713d7f5e7be0)
+the total 0.0476239 USDC with memo ID `18446744073709551615`.
 
 The tab holds a Web Lock for the classic account across both steps. A second
 tab can follow the exchange and deposit hashes but cannot clear an active
