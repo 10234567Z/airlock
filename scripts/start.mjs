@@ -11,10 +11,14 @@ if (!role) {
     process.once(signal, () => children.forEach(child => child.kill(signal)));
   }
   for (const child of children) {
+    let started = false;
+    child.once('message', () => { started = true; });
     child.on('exit', code => {
       if (code) {
         process.exitCode = code;
-        children.forEach(other => other.kill());
+        // Fail fast on a broken build or occupied port. Once listening, a
+        // wallet failure must leave the running relay available to settle.
+        if (!started) children.forEach(other => other.kill());
       }
     });
   }
