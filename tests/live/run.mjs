@@ -4,6 +4,8 @@ import { access } from 'node:fs/promises';
 import { firefox } from 'playwright-core';
 import { classic, walletBalance } from '../../src/stellar/network.ts';
 import { inbox } from '../../src/stellar/incoming.ts';
+import { verifyRequirement } from '../requirement.mjs';
+import { setRequirement } from './requirement.mjs';
 import { cameraFile, device, launch, output, screenshot, service } from './devices.mjs';
 import { interruptedDeposit } from './interruption.mjs';
 import { retainedBalance } from './retained.mjs';
@@ -39,7 +41,7 @@ try {
   });
   const receiver = await device(browser, relayURL);
   pages.push(sender, receiver);
-  const [id, { payment, filename, url }, limited] = await Promise.all([
+  const [id, { payment, filename, url, publication }, limited] = await Promise.all([
     createWallet(sender, amount + failed), request(receiver, amount), restrictedReceiver(),
   ]);
   const { remaining, retained } = await retainedBalance(sender, id, expired);
@@ -104,6 +106,9 @@ try {
   await releaseEmpty(courier, empty, limited);
   assert.equal(await walletBalance(id), total - amount);
   assert.equal(sponsored((await classic(delivery.plan.sponsor)).account), 0);
+  await verifyRequirement(delivery.plan, publication);
+  await setRequirement(receiver, false);
+  await match.locator(`a[href$="${received.transaction_hash}"]`).waitFor();
   assert.deepEqual(walletCalls, []);
   console.log('Verified payment memo, balances, both returns, independent fees and full reserve release.');
 } catch (error) {

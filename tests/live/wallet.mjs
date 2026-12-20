@@ -4,6 +4,7 @@ import { amountOf, decimal } from '../../src/core/values.ts';
 import { parseRequest, requestCode } from '../../src/core/request.ts';
 import { classic, horizon, issuer, walletBalance } from '../../src/stellar/network.ts';
 import { click, heading, output, screenshot } from './devices.mjs';
+import { setRequirement } from './requirement.mjs';
 
 export async function quotedXlm(modal, label) {
   const cost = await modal.getByText(label, { exact: true }).locator('..').locator('strong').innerText();
@@ -99,6 +100,7 @@ export async function createWallet(page, total) {
 export async function request(receiver, amount, textMemo) {
   await receiver.getByRole('link', { name: 'Receive' }).click();
   await click(receiver, 'Enable USDC deposits');
+  const publication = await setRequirement(receiver, true);
   await receiver.getByLabel('Amount').fill(decimal(amount));
   if (textMemo) {
     await click(receiver, 'Text');
@@ -127,7 +129,7 @@ export async function request(receiver, amount, textMemo) {
   if (textMemo) assert.deepEqual(payment.memo, { type: 'text', value: textMemo });
   assert.equal((await classic(payment.recipient)).line.balance, 0n);
   console.log('Classic receiver', payment.recipient);
-  return { filename, payment, url };
+  return { filename, payment, url, publication };
 }
 
 export async function checkRequest(page, url, payment) {
@@ -191,6 +193,7 @@ export async function prepareDraft(page, payment, ledgers, name, requestImage) {
   await page.getByLabel('Delivery window').selectOption(String(ledgers));
   await click(page, 'Prepare transfer');
   await heading(page, 'Awaiting approval');
+  if (requestImage) await page.getByText('Recipient requires a memo (SEP-29)', { exact: true }).waitFor();
   await screenshot(page, `${name}-review`);
 }
 

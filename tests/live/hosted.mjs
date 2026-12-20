@@ -5,6 +5,7 @@ import { settlement } from '../../src/protocol/history.ts';
 import { inspect } from '../../src/protocol/state.ts';
 import { inbox, matches } from '../../src/stellar/incoming.ts';
 import { classic, walletBalance } from '../../src/stellar/network.ts';
+import { verifyRequirement } from '../requirement.mjs';
 import { cameraFile, click, device, heading, launch, screenshot } from './devices.mjs';
 import { createWallet, prepare, request } from './wallet.mjs';
 
@@ -33,7 +34,7 @@ try {
   const first = await launch();
   browsers.push(first);
   const receiver = await open(first, relay.href);
-  const { payment, url, filename } = await request(receiver, amount, memo);
+  const { payment, url, filename, publication } = await request(receiver, amount, memo);
   assert.equal(new URL(url).origin, site.origin);
   assert.equal(new URL(url).pathname, site.pathname);
   const wallet = await open(first, url, true);
@@ -69,6 +70,7 @@ try {
   assert.equal(result.kind, 'payment');
   assert.notEqual(result.payer, plan.sponsor);
   assert.equal(await verifyApproval(plan, fund), site.origin);
+  await verifyRequirement(plan, publication);
   const actual = (await inbox(payment.recipient)).deposits.find(row => row.transaction_hash === result.hash);
   assert.ok(actual && matches(actual, payment, plan.born));
   assert.equal(actual.transaction.memo_bytes, Buffer.from(memo).toString('base64'));
