@@ -115,6 +115,7 @@ export type Stored = {
   code: string;
   savedAt: number;
   hashes: Partial<Record<'setup' | 'fund' | 'deliver' | 'return' | 'close', string>>;
+  fundingDeadline?: number;
 };
 
 const validDate = (time: number) => Number.isSafeInteger(time) && time > 0 && time <= 8.64e15;
@@ -127,7 +128,7 @@ function savedPlan(item?: Stored) {
 
 // Store the code before broadcasting. Browser storage is an address book,
 // never a source of truth about whether a payment succeeded.
-export function remember(plan: Plan, additions: Stored['hashes'] = {}) {
+export function remember(plan: Plan, additions: Stored['hashes'] = {}, fundingDeadline?: number) {
   const key = transferKey + plan.transit;
   const record = read<Stored>(key);
   // Permit re-import over a corrupted record while protecting an existing
@@ -138,6 +139,7 @@ export function remember(plan: Plan, additions: Stored['hashes'] = {}) {
   write(key, {
     code, savedAt: old && validDate(old.savedAt) ? old.savedAt : Date.now(),
     hashes: { ...old?.hashes, ...additions },
+    fundingDeadline: 'fund' in additions ? fundingDeadline : old?.fundingDeadline,
   });
   journal.dispatchEvent(new Event('save'));
 }
@@ -145,7 +147,7 @@ export function remember(plan: Plan, additions: Stored['hashes'] = {}) {
 export function findTransfer(id: string) {
   const saved = read<Stored>(transferKey + id);
   ensure(saved && typeof saved.code === 'string', 'This transfer is not on this device. Import the transfer code.');
-  const { code, hashes, savedAt } = saved;
+  const { code, hashes, savedAt, fundingDeadline } = saved;
   const plan = decode(code);
   ensure(plan.transit === id, 'The saved transfer does not match this address.');
   const valid: Stored['hashes'] = {};
@@ -153,7 +155,9 @@ export function findTransfer(id: string) {
     const value = hashes?.[kind];
     if (typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)) valid[kind] = value;
   }
-  return { plan, code, hashes: valid, savedAt: validDate(savedAt) ? savedAt : 0 };
+  const deadline = valid.fund && fundingDeadline && Number.isSafeInteger(fundingDeadline) && fundingDeadline > 0
+    ? fundingDeadline : undefined;
+  return { plan, code, hashes: valid, fundingDeadline: deadline, savedAt: validDate(savedAt) ? savedAt : 0 };
 }
 
 export function recent(wallet?: string) {

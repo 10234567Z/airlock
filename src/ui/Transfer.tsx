@@ -1,7 +1,8 @@
 import { ArrowLeft, ArrowUpRight, CircleCheck, Fingerprint, RefreshCw } from 'lucide-preact';
 import { useEffect } from 'preact/hooks';
 import { depositReview, lastSubmission, watchDeposits } from '../browser/deposits.ts';
-import { findTransfer, remember } from '../browser/journal.ts';
+import { fundingReview } from '../browser/funding.ts';
+import { findTransfer, remember, watchTransfers } from '../browser/journal.ts';
 import { payerBusy } from '../browser/payerLock.ts';
 import type { Plan } from '../core/code.ts';
 import { decimal } from '../core/values.ts';
@@ -33,7 +34,7 @@ type Props = {
   id: string;
   payer: Payer;
   sender?: string;
-  approve?: (plan: Plan, progress: Progress) => Promise<void>;
+  approve?: (plan: Plan, progress: Progress, reviewed?: string) => Promise<void>;
 };
 
 function Ledger({ state, plan }: { state: Snapshot; plan: Plan }) {
@@ -70,18 +71,25 @@ function RecipientNotice({ id }: { id: string }) {
 }
 
 export function Transfer({ id, payer, sender, approve }: Props) {
-  const { plan, code, hashes } = findTransfer(id);
+  const { plan, code, hashes, fundingDeadline } = findTransfer(id);
   const job = useTask();
   const { data, error, refresh } = useLive(() => inspect(plan), id, 5000, state => state.closed);
   const { phase, action } = data ?? {};
   const original = approve && sender === plan.wallet && payer.id === plan.sponsor;
-  const canSign = phase === 'prepared' && original && (data?.ledger ?? 0) + 3 < plan.cutoff;
+  const prior = original && phase === 'prepared' ? hashes.fund : undefined;
+  const lookup = !job.busy && prior;
+  const review = useLive(async () => lookup ? fundingReview(lookup, fundingDeadline) : undefined,
+    lookup || '', lookup ? 5000 : 0, result => result !== 'pending');
+  const waiting = prior && review.data !== 'failed' && review.data !== 'expired';
+  const canSign = phase === 'prepared' && original && !waiting && (data?.ledger ?? 0) + 3 < plan.cutoff;
   // A saved hash only means the wallet tried to submit. Offer a private
   // download during an outage and wait for the ledger before sharing.
   const backup = original && (phase === 'prepared' || Boolean(error));
   const share = data && data.held > 0n;
   const button = action === 'deliver' ? 'Deliver payment' : action === 'return' ?
     'Return to wallet' : 'Release reserve';
+
+  useEffect(() => original ? watchTransfers(refresh) : undefined, [original, refresh]);
 
   // Dismiss only the fee-account notice when another tab resolves it.
   // A fresh click is still required to start WebAuthn.
@@ -97,7 +105,7 @@ export function Transfer({ id, payer, sender, approve }: Props) {
     void job.run(async progress => {
       try {
         if (reviewed.phase === 'prepared') {
-          await approve?.(plan, progress);
+          await approve?.(plan, progress, hashes.fund);
         } else if (reviewed.action) {
           const kind = reviewed.action;
           await relay(payer, plan, reviewed, progress, hash => remember(plan, { [kind]: hash }));
@@ -113,7 +121,7 @@ export function Transfer({ id, payer, sender, approve }: Props) {
       <a href="#" class="row link"><ArrowLeft size={17} />Back to {sender ? 'wallet' : 'relay'}</a>
       <button class="row link" disabled={job.busy} onClick={refresh}><RefreshCw size={15} />Refresh status</button>
     </div>
-    <h1 aria-live="polite">{phase ? status[phase] : 'Transfer details'}</h1>
+    <h1 aria-live="polite">{waiting ? 'Checking funding' : phase ? status[phase] : 'Transfer details'}</h1>
     <div class="columns">
       <div class="stack">
         <Instructions plan={plan} state={data} />
@@ -123,7 +131,12 @@ export function Transfer({ id, payer, sender, approve }: Props) {
         <Alert text={error} retry={refresh} />
         {!data && !error && <Busy step="Verifying on Stellar Testnet" />}
         {data && phase && <>
-          {data.closed || ['delivered', 'returned'].includes(phase) ?
+          {waiting ? <>
+            <p>A funding transaction was signed. Wait for the locked balance before sharing the QR or starting another payment.</p>
+            {review.error ? <Alert text={review.error} retry={review.refresh} /> :
+              <Busy step={job.busy ? job.step : review.data === 'confirmed'
+                ? 'Funding confirmed. Refreshing the balance' : 'Checking the previous transaction'} />}
+          </> : data.closed || ['delivered', 'returned'].includes(phase) ?
             <div class="note row"><CircleCheck size={21} />{guidance[phase]}</div> :
             <p>{guidance[phase]}</p>}
           {sender && phase === 'prepared' && <RecipientNotice id={plan.recipient} />}
@@ -134,10 +147,13 @@ export function Transfer({ id, payer, sender, approve }: Props) {
             <p class="small">{data.ledger < plan.born + setupWidth
               ? `Release the XLM reserve from ledger #${plan.born + setupWidth}. You can return here from Activity.`
               : 'The account is empty. No reserve release is currently authorized.'}</p>}
-          {phase === 'prepared' && !canSign && <div class="note">
+          {phase === 'prepared' && !waiting && !canSign && <div class="note">
             {original ? 'Too close to expiry to approve. Check the final status before preparing another transfer.' :
               'Only the original wallet and fee account can approve this transfer. If approval is in progress, this page will update when Stellar confirms funding.'}
           </div>}
+          {canSign && prior && <div class="note">{review.data === 'failed'
+            ? 'The previous funding transaction failed.'
+            : 'The previous submission window closed without confirmed funding.'} Check the details before approving again.</div>}
           {phase === 'returnable' && <span class="hint">Return attempt {(data.attempt ?? 0) + 1} of 3</span>}
           {action === 'close' && <p class="small">Close the empty transfer account to release its XLM reserve to the sponsor.</p>}
           {data.closed && <p class="small">Transfer account closed. Reserve released.</p>}

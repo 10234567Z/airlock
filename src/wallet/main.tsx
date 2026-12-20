@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
-import { withIdlePayer } from '../browser/deposits.ts';
 import { devicePayer } from '../browser/device.ts';
-import { disconnect, remember, walletRecord, watchWallet } from '../browser/journal.ts';
-import { signChallenge } from '../browser/passkey.ts';
-import { fund } from '../protocol/fund.ts';
+import { approveFunding } from '../browser/funding.ts';
+import { disconnect, walletRecord, watchWallet } from '../browser/journal.ts';
 import { baseReserve } from '../stellar/reserves.ts';
 import { walletStatus } from '../stellar/storage.ts';
 import type { Payer } from '../stellar/submit.ts';
@@ -58,9 +56,8 @@ function App() {
           route === 'activity' ? <Activity wallet={wallet.id} /> :
             route.startsWith('transfer/') ?
               <Transfer id={route.slice(9)} key={route} payer={payer} sender={wallet.id}
-                approve={(plan, progress) => withIdlePayer(payer, async () => {
-                  await fund(payer, wallet, plan, signChallenge, progress, id => remember(plan, { fund: id }));
-                })} /> : <Dashboard wallet={wallet} payer={payer} request={request} />}
+                approve={(plan, progress, reviewed) => approveFunding(payer, wallet, plan, progress, reviewed)} /> :
+              <Dashboard wallet={wallet} payer={payer} request={request} />}
   </Shell>;
 }
 

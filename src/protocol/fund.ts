@@ -3,7 +3,7 @@ import { type Plan, validate } from '../core/code.ts';
 import { ensure } from '../core/values.ts';
 import type { Assertion } from '../stellar/assertion.ts';
 import { checkDestination, network, server } from '../stellar/network.ts';
-import { type Payer, type Progress, submit, transaction } from '../stellar/submit.ts';
+import { type BeforeSend, type Payer, type Progress, submit, transaction } from '../stellar/submit.ts';
 import { invocation, transfer } from '../stellar/transfer.ts';
 import { readSigner, type Wallet } from '../stellar/wallet.ts';
 import { checkEmpty } from './lock.ts';
@@ -11,7 +11,7 @@ import { checkEmpty } from './lock.ts';
 export async function fund(
   payer: Payer, wallet: Wallet, p: Plan,
   sign: (wallet: Wallet, payload: Uint8Array) => Promise<Assertion>,
-  progress: Progress, remember: (hash: string) => void,
+  progress: Progress, remember: BeforeSend,
 ) {
   validate(p);
   ensure(p.wallet === wallet.id && p.sponsor === payer.id, 'This approval belongs to another wallet or device.');
