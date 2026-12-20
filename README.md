@@ -162,9 +162,11 @@ Another browser scanned the QR, [delivered the payment](https://horizon-testnet.
 with the exact text `00-b94801b / café+%` and [released the reserve](https://horizon-testnet.stellar.org/transactions/14ff9519eba7e78272194b82bc6931a1a131544ca49929edf74b77f160e027ee).
 
 Run `npm run verify` to check the [public transfer codes](docs/receipts.json)
-against Horizon and RPC. It checks the payment terms, passkey approvals, fee
-payers and [reserve release](docs/protocol.md#fees-and-reserves) without
-submitting transactions. Testnet resets can remove accounts and history.
+against Horizon and RPC without submitting transactions. It follows the USDC
+from the wallet to the temporary account, then to the recipient or back to
+the wallet. It also checks the memo, passkey approval, fee payers and
+[reserve release](docs/protocol.md#fees-and-reserves).
+Testnet resets can remove accounts and history.
 The ledger records the transactions and fee payers. The browser tests below
 reproduce the server shutdown and loss of the funding response.
 

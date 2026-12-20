@@ -281,6 +281,12 @@ it checks the inner transaction hash and requires both results to agree.
 Every successful transaction must have one successful result for each
 operation in the envelope, in the same order. The code supplies the terms only.
 
+For the published examples, `npm run verify` checks Horizon's balance changes
+for each successful funding and return. In the expired transfer, compare the
+`asset_balance_changes` in the [funding operation](https://horizon-testnet.stellar.org/transactions/95715a61768d671186de5eec2069570acd667be9e857c133912af89c11367b52/operations)
+and [return operation](https://horizon-testnet.stellar.org/transactions/27663d79da014f638de4f12b7d92279134910db6281247c7a34764a9e945103b/operations).
+Both moved 0.018692 USDC. The `from` and `to` addresses are reversed.
+
 The passkey check separately reads the wallet's current Wasm hash,
 administrator and signer from RPC. It rebuilds the Testnet authorization
 challenge from the funding call and verifies the WebAuthn signature, origin,
