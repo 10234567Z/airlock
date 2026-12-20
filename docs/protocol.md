@@ -48,8 +48,9 @@ should allocate a distinct memo to each request.
 ## Adding USDC
 
 The browser gets a direct, strict-receive quote from Stellar for any shortfall
-in its classic USDC balance. The user reviews a maximum XLM cost, including a
-1% price allowance. An exchange and a wallet deposit are separate transactions.
+in its classic USDC balance. The maximum XLM cost includes a 1% price allowance
+rounded down to whole stroops. Network fees are separate. An exchange and a
+wallet deposit are separate transactions.
 If only the exchange succeeds, the USDC remains in the classic account. A new
 quote uses that balance first.
 

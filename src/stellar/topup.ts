@@ -23,6 +23,12 @@ type Path = {
   path: unknown[];
 };
 
+export function exchangeLimit(price: bigint) {
+  // Round the allowance down to whole stroops. Even one extra stroop
+  // would exceed 1% for a quote below 0.00001 XLM.
+  return price + price / 100n;
+}
+
 async function priceOf(buy: bigint) {
   const params = new URLSearchParams({
     source_assets: 'native',
@@ -49,7 +55,7 @@ export async function quote(payer: Payer, amount: bigint): Promise<Quote> {
   const balance = line?.balance ?? 0n;
   const buy = amount > balance ? amount - balance : 0n;
   const price = buy ? await priceOf(buy) : 0n;
-  const maximum = (price * 101n + 99n) / 100n;
+  const maximum = exchangeLimit(price);
   const sponsored = account.ext.type === 'v1' && account.ext.v1.ext.type === 'v2'
     ? account.ext.v1.ext.v2.numSponsoring : 0;
   // Leave XLM for fees, account reserves, existing sponsorships and one more transfer.
