@@ -70,6 +70,18 @@ try {
   }
   await receipts.goto(`${relay.href}#receipt/${examples[0].code.replace(':I:', ':T:')}`);
   await receipts.getByRole('alert').filter({ hasText: 'Could not verify' }).waitFor();
+  const rpc = 'https://soroban-testnet.stellar.org/**';
+  await receipts.route(rpc, route => route.abort('connectionclosed'));
+  await receipts.goto(link);
+  await heading(receipts, 'Payment delivered');
+  await receipts.locator(`a[href$="${web.settlement}"]`).first().waitFor();
+  const unavailable = receipts.getByRole('alert').filter({ hasText: 'Passkey check unavailable' });
+  await unavailable.waitFor();
+  assert.equal(await receipts.getByText('Passkey signature verified').count(), 0);
+  await receipts.unroute(rpc);
+  await click(unavailable, 'Retry');
+  await receipts.getByText('Passkey signature verified', { exact: true }).waitFor();
+  assert.deepEqual(await receipts.evaluate(() => indexedDB.databases()), []);
   console.log(`Verified ${examples.length} public receipts without creating a fee key. Rejected a changed memo type.`);
 
   const courier = await context.newPage();
