@@ -3,7 +3,7 @@ import { decode } from '../../src/core/code.ts';
 import { amountOf, decimal } from '../../src/core/values.ts';
 import { parseRequest, requestCode } from '../../src/core/request.ts';
 import { classic, horizon, issuer, server, walletBalance } from '../../src/stellar/network.ts';
-import { click, heading, output, screenshot } from './devices.mjs';
+import { click, heading, output, passkeyUses, screenshot } from './devices.mjs';
 import { setRequirement } from './requirement.mjs';
 import { retryUnfunded } from './repeat.mjs';
 import { checkReserveFallback, checkSetup, quotedXlm, reviewSetup } from './reserves.mjs';
@@ -205,8 +205,14 @@ export async function prepareDraft(page, payment, ledgers, name, requestImage, r
 
 export async function prepare(page, payment, ledgers, name, requestImage, retry) {
   await prepareDraft(page, payment, ledgers, name, requestImage, retry);
+  return approveDraft(page, payment, name);
+}
+
+export async function approveDraft(page, payment, name) {
+  const before = passkeyUses(page);
   await click(page, 'Approve with passkey');
   await heading(page, 'Ready to deliver');
+  assert.equal(passkeyUses(page), before + 1);
   await screenshot(page, `${name}-ready`);
   await screenshot(page, `${name}-mobile`, 360, 800);
   const code = await page.locator('.qr textarea').inputValue();

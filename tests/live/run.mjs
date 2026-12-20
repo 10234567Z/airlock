@@ -12,7 +12,7 @@ import { interruptedDeposit } from './interruption.mjs';
 import { retainedBalance } from './retained.mjs';
 import { checkOtherTab } from './repeat.mjs';
 import { checkStorage } from './storage.mjs';
-import { checkRequest, createWallet, prepare, prepareDraft, request } from './wallet.mjs';
+import { approveDraft, checkRequest, createWallet, prepare, prepareDraft, request } from './wallet.mjs';
 import { fillLine, releaseEmpty, restrictedReceiver, settle, sponsored, submitEmpty } from './checks.mjs';
 
 // Opt-in only. Every balance and outcome comes from public Testnet.
@@ -47,7 +47,6 @@ try {
     createWallet(sender, amount + failed), request(receiver, amount), restrictedReceiver(),
   ]);
   const { remaining, retained } = await retainedBalance(sender, id, expired);
-  await interruptedDeposit(sender, id, remaining, retained);
   await checkStorage(sender, id);
   // The HTTPS receiver links to its own wallet. Only carry the unsigned
   // request fragment to the local wallet whose gateway we can stop.
@@ -57,10 +56,14 @@ try {
 
   await checkOtherTab(sender, () => prepareDraft(sender, payment, 12, 'unfunded'));
   const empty = await submitEmpty(sender, limited);
-  assert.equal(await walletBalance(id), total);
-  const decline = await prepare(sender, {
+  assert.equal(await walletBalance(id), total - remaining);
+  const blocked = {
     amount: failed, recipient: limited.id, memo: { type: 'text', value: crypto.randomUUID().slice(0, 20) },
-  }, 12, 'failed');
+  };
+  await prepareDraft(sender, blocked, 24, 'failed');
+  await interruptedDeposit(sender, id, remaining, retained);
+  assert.equal(await walletBalance(id), total);
+  const decline = await approveDraft(sender, blocked, 'failed');
   await fillLine(limited, decline.plan);
   const timeout = await prepare(sender, {
     amount: expired, recipient: payment.recipient, memo: { type: 'text', value: crypto.randomUUID().slice(0, 24) },

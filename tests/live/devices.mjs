@@ -8,6 +8,8 @@ import { chromium } from 'playwright-core';
 export const output = resolve('test-results');
 export const click = (page, name) => page.getByRole('button', { name, exact: true }).click();
 export const heading = (page, name) => page.getByRole('heading', { name, exact: true }).waitFor();
+const assertions = new WeakMap();
+export const passkeyUses = page => assertions.get(page);
 
 export async function service(role) {
   const child = fork('scripts/start.mjs', [role], {
@@ -50,6 +52,8 @@ export async function device(browser, origin, passkey = false, onRequest) {
   if (passkey) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('WebAuthn.enable');
+    assertions.set(page, 0);
+    cdp.on('WebAuthn.credentialAsserted', () => assertions.set(page, passkeyUses(page) + 1));
     await cdp.send('WebAuthn.addVirtualAuthenticator', {
       options: {
         protocol: 'ctap2', transport: 'internal', hasResidentKey: true,
