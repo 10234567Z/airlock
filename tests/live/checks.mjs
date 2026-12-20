@@ -92,15 +92,15 @@ export async function verifyBoundaries(payer, plan) {
   assert.equal((await classic(plan.transit)).line.balance, plan.amount);
 }
 
-export async function settle(page, { filename, plan }, mode, payer) {
+export async function settle(page, { filename, plan }, mode, payer, camera = false) {
   const deliver = mode === 'delivery';
+  if (!deliver) await page.getByRole('link', { name: 'Relay', exact: true }).click();
+  if (camera) await click(page, 'Scan QR');
+  else await page.getByLabel('Load QR image').setInputFiles(filename);
   if (deliver) {
-    await click(page, 'Scan QR');
     await heading(page, 'Ready to deliver');
     await verifyBoundaries(payer, plan);
   } else {
-    await page.getByRole('link', { name: 'Relay', exact: true }).click();
-    await page.locator('input[type=file]').setInputFiles(filename);
     await page.getByRole('heading', { name: 'Ready to return' }).waitFor({ timeout: 100_000 });
     if (mode === 'timeout') await expectFailure(payer, instructions(plan).payment, 'txTooLate');
     if (mode === 'failed') {

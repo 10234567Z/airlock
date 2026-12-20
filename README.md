@@ -139,6 +139,15 @@ input comes from the wallet's QR; funding, exchange quotes, transactions and
 ledger reads use public Testnet services. Physical passkeys and cameras have
 not been tested. Screenshots stay in `test-results/`.
 
+To run the shutdown test across browsers, install Firefox with
+`npx playwright-core install firefox` and run `npm run test:live -- --firefox-relay`.
+Chromium creates and approves the transfers. After the wallet server stops,
+a new Firefox profile loads the downloaded QR images and settles on Testnet.
+In one run, the same independent fee account paid for the
+[delivery](https://horizon-testnet.stellar.org/transactions/0acb9a127454980767738d647f5fe646c1e92c2f6e23198c1380ceb07784fdcd),
+[return after a failed payment](https://horizon-testnet.stellar.org/transactions/c4573c6210f851577d119af6c73b569ed20e2494151b4d0d8020baae447f10e7)
+and [return after expiry](https://horizon-testnet.stellar.org/transactions/55d1884bdae99e90014bc34ae03ce82595ece1a65109ed56077dba4e252274f0).
+
 See [How a transfer settles](docs/protocol.md) for the account permissions,
 return sequence, signing model and compatibility requirements.
 

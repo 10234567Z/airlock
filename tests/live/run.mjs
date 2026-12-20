@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomInt } from 'node:crypto';
+import { access } from 'node:fs/promises';
+import { firefox } from 'playwright-core';
 import { classic, walletBalance } from '../../src/stellar/network.ts';
 import { inbox } from '../../src/stellar/incoming.ts';
 import { cameraFile, device, launch, output, screenshot, service } from './devices.mjs';
@@ -8,6 +10,8 @@ import { checkRequest, createWallet, prepare, prepareDraft, request } from './wa
 import { fillLine, releaseEmpty, restrictedReceiver, settle, sponsored, submitEmpty } from './checks.mjs';
 
 // Opt-in only. Every balance and outcome comes from public Testnet.
+const firefoxRelay = process.argv.includes('--firefox-relay');
+if (firefoxRelay) await access(firefox.executablePath());
 const units = () => BigInt(randomInt(100_000, 1_000_000));
 const amount = units();
 const expired = units();
@@ -47,7 +51,7 @@ try {
     amount: expired, recipient: payment.recipient, memo: { type: 'text', value: crypto.randomUUID().slice(0, 24) },
   }, 12, 'timeout');
   const delivery = await prepare(sender, payment, 60, 'delivery', filename);
-  const camera = await cameraFile(sender);
+  const camera = firefoxRelay ? undefined : await cameraFile(sender);
   assert.equal(await walletBalance(id), 0n);
   assert.ok(sponsored((await classic(delivery.plan.sponsor)).account) > 0);
 
@@ -55,14 +59,15 @@ try {
   await wallet.stop();
   await sender.close();
   console.log('Wallet server stopped and HTTP connection refused. Starting a new browser.');
-  const independent = await launch(camera);
+  const independent = firefoxRelay ? await firefox.launch() : await launch(camera);
   browsers.push(independent);
+  console.log('Independent relay:', independent.browserType().name(), independent.version());
   const walletCalls = [];
   const courier = await device(independent, relay.origin, false, request => {
     if (new URL(request.url()).origin === wallet.origin) walletCalls.push(request.url());
   });
   pages.push(courier);
-  await settle(courier, delivery, 'delivery', limited);
+  await settle(courier, delivery, 'delivery', limited, Boolean(camera));
   const received = (await inbox(payment.recipient)).deposits.find(row => row.from === delivery.plan.transit);
   assert.equal(received.transaction.memo_type, payment.memo.type);
   assert.equal(received.transaction.memo, payment.memo.value);
