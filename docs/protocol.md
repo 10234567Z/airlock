@@ -1,0 +1,96 @@
+# How a transfer settles
+
+## When to use Airlock
+
+A passkey wallet sends USDC through the Stellar Asset Contract. Some receiving
+systems expect a classic `payment` with an ID or text memo to identify a
+deposit. A muxed address works when the receiver reads the ID from a contract
+event. Airlock serves the classic payment case.
+
+Before using a receiving service, confirm that it accepts funds from a
+temporary address. The account that sends the classic payment is **not** the
+user's wallet. Do not use this route where the service requires a registered
+source, rejects third-party payments or sends refunds to the source address.
+
+## Accounts
+
+| Account | Authority |
+| --- | --- |
+| Passkey wallet (`C`) | Stellar's SDP smart wallet checks a P-256 WebAuthn assertion. Its upgrade administrator is the contract itself. |
+| Browser account (`G`) | A non-exportable Ed25519 private key in IndexedDB pays fees and reserves. The account also receives classic deposits and buys Testnet USDC. |
+| Transfer account (`G`) | A fresh key signs setup once. The same transaction disables that key and installs exact pre-authorized transaction hashes. |
+| Relay account (`G`) | A separate browser key wraps an authorized transaction in a fee bump. It has no spending authority on the wallet or transfer account. |
+
+The asset is [Circle's Stellar Testnet USDC](https://developers.circle.com/stablecoins/usdc-contract-addresses),
+issuer `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`.
+The SDK derives its Stellar Asset Contract from the asset and Testnet passphrase.
+Amounts use integer stroops. Memo IDs stay decimal strings through the full
+unsigned 64-bit range. Text is limited to 28 UTF-8 bytes.
+
+## Approval
+
+1. Read the recipient's USDC trustline and remaining capacity. The sender
+   sponsors a new account with zero XLM and a trustline capped at the payment
+   amount. Setup installs nine signers, each with weight one. The master
+   weight becomes zero; every threshold is one.
+2. Read the account back from RPC. Verify its thresholds, trustline limit,
+   initial sequence, empty balance and complete signer set. Account creation
+   has a four-ledger window. Its actual ledger determines its initial sequence.
+3. The browser constructs the exact USDC transfer from the contract wallet to
+   the locked account. The passkey signs this invocation with a fresh nonce,
+   Testnet network ID, wallet address and expiry. The wallet's authorization
+   binds the transfer account; its locked signers bind the recipient and memo.
+4. Recheck ledger state after the passkey prompt. Simulate with authentication
+   enforced. Store the public instructions before broadcasting. Wait for a
+   confirmed transaction before reporting settlement.
+
+## Handoff
+
+The `AIRLOCK:T1` code carries the transfer, wallet, sponsor and recipient
+addresses, amount, creation window start, cutoff and typed memo. It contains
+no private key. The version fixes the network, asset, operations, resource
+budgets and sequence rules. The relay reconstructs the envelopes locally and
+compares the hashes to the account signers. It never sponsors arbitrary XDR
+from the scanner.
+
+Anyone who sees the code can submit the authorized transactions. Share it
+only when ready to deliver. Stellar verifies the inner transaction even
+when another account pays the outer fee.
+
+## Sequence and recovery
+
+Let `B` be the largest possible starting sequence of the transfer account.
+The ledger, rather than the device clock, determines which action is valid.
+
+| Slot above B | Instruction | Conditions |
+| --- | --- | --- |
+| 1 | One classic payment | Before the cutoff; exact destination, amount and memo. |
+| 2 | Close after payment | Payment included and setup window ended. |
+| 3 | Close unused account | At or after cutoff. |
+| 4, 6, 8 | USDC transfer back to the passkey wallet | At or after cutoff. Attempts two and three require inclusion of the previous return. |
+| 5, 7, 9 | Close after return | Requires inclusion of the corresponding return. |
+
+The first return accepts either the original sequence or one advanced by a
+failed payment. An included failure consumes its signer. Two additional
+return envelopes have larger fixed resource budgets. The relay simulates a
+return before submission and stops if the budget is inadequate. A failure
+before inclusion leaves the same attempt available.
+
+Closing removes the trustline and merges the account to the sponsor. A
+nonempty trustline blocks both operations atomically. Cleanup slots precede
+the next return, so a failed close cannot skip it. Each successful close
+releases the remaining sponsorship. The initial reserve is twelve base
+reserve units: two for the account, one for the trustline and nine for signers.
+
+## Limits
+
+- A return requires an available fee payer and the transfer instructions.
+  Issuer restrictions, archived entries, higher resource costs or repeated
+  failures may prevent recovery. The signer set cannot be edited later.
+- Unsolicited USDC sent to an empty transfer account can obstruct closure.
+  Stray XLM goes to the sponsor on merge. Never reuse a transfer address.
+- Losing a passkey can make the contract balance inaccessible. Losing browser
+  data removes the separate fee key and transfer history. Secure the browser
+  profile, retain the QR and use a trusted origin.
+- Testnet resets erase state. Horizon can lag RPC; the receipt view checks
+  indexed transaction envelopes against the original plan after closure.
