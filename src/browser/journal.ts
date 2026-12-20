@@ -3,7 +3,11 @@ import { parseRequest } from '../core/request.ts';
 import { ensure } from '../core/values.ts';
 import type { Registration, Wallet } from '../stellar/wallet.ts';
 
-const prefix = 'airlock:testnet:';
+// A static host can serve both applications under the same origin. Keep the
+// relay activity limited to transfers the user actually opened there.
+declare const AIRLOCK_RELAY: boolean;
+const prefix = typeof AIRLOCK_RELAY !== 'undefined' && AIRLOCK_RELAY
+  ? 'airlock:relay:testnet:' : 'airlock:testnet:';
 const transferKey = `${prefix}transfer:`;
 
 function write(key: string, value: unknown) {

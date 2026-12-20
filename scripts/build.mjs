@@ -36,6 +36,7 @@ export async function bundle(role, local) {
     minify: true, legalComments: 'external', write: false, loader: { '.woff2': 'file' },
     define: {
       AIRLOCK_GATEWAY: String(local && wallet),
+      AIRLOCK_RELAY: String(!wallet),
       AIRLOCK_PEER: JSON.stringify(local ? localURL(wallet ? 'relay' : 'wallet')
         : wallet ? './relay/' : '../'),
     },
@@ -52,6 +53,7 @@ export async function bundle(role, local) {
   preloads.delete(entry);
   const html = (await readFile('src/app.html', 'utf8'))
     .replace('APP_NAME', wallet ? 'Passkey wallet' : 'Transfer relay')
+    .replace('APP_TITLE', wallet ? 'wallet' : 'relay')
     .replace('MODULE_PRELOADS', [...preloads].map(path =>
       `<link rel="modulepreload" href="./${basename(path)}">`).join('\n    '))
     .replace('ENTRY_JS', script).replace('ENTRY_CSS', style)

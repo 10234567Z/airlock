@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6f7f4">
+    <meta name="description" content="Send USDC with an exact deposit memo on Stellar Testnet. Save a transfer QR to deliver or return funds from another device.">
     <meta name="referrer" content="no-referrer">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src 'self' data: blob:; connect-src 'self' RPC_ORIGIN https://friendbot.stellar.org https://horizon-testnet.stellar.org https://raw.githubusercontent.com">
     <title>Airlock · APP_NAME</title>
@@ -13,7 +14,12 @@
     <script type="module" src="./ENTRY_JS"></script>
   </head>
   <body>
-    <div id="app"></div>
-    <noscript>Airlock needs JavaScript for passkey authentication and Stellar transactions.</noscript>
+    <div id="app">
+      <main class="container stack">
+        <h1>Airlock</h1>
+        <p role="status">Opening the APP_TITLE on Stellar Testnet…</p>
+        <noscript>Enable JavaScript for passkey authentication and Stellar transactions.</noscript>
+      </main>
+    </div>
   </body>
 </html>
