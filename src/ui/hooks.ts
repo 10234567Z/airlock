@@ -40,9 +40,9 @@ export function useTask() {
 
 // Run the next read after the previous one finishes. Late responses from a
 // different account, tab or route must never replace the current state.
-export function useLive<T>(load: () => Promise<T>, key: string, delay = 0) {
-  const latest = useRef(load);
-  latest.current = load;
+export function useLive<T>(load: () => Promise<T>, key: string, delay = 0, stop?: (value: T) => boolean) {
+  const latest = useRef({ load, stop });
+  latest.current = { load, stop };
   const [serial, change] = useState(0);
   const [state, setState] = useState<{ key: string; data?: T; error?: string }>({ key });
   const refresh = useCallback(() => change(n => n + 1), []);
@@ -51,8 +51,10 @@ export function useLive<T>(load: () => Promise<T>, key: string, delay = 0) {
     let timer: number | undefined;
     async function update() {
       try {
-        const data = await latest.current();
-        if (active) setState({ key, data });
+        const data = await latest.current.load();
+        if (!active) return;
+        setState({ key, data });
+        if (latest.current.stop?.(data)) return;
       } catch (cause) {
         if (active) setState({ key, error: message(cause) });
       }

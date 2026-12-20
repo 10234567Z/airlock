@@ -1,5 +1,4 @@
 import { ArrowLeft, ArrowUpRight, CircleCheck, Fingerprint, RefreshCw } from 'lucide-preact';
-import { useState } from 'preact/hooks';
 import { findTransfer, remember } from '../browser/journal.ts';
 import type { Plan } from '../core/code.ts';
 import { decimal } from '../core/values.ts';
@@ -35,7 +34,7 @@ function Ledger({ state, plan }: { state: Snapshot; plan: Plan }) {
   return <div class="ledger-info stack tight">
     <div class="between small">
       <span>Ledger #{state.ledger}</span>
-      <strong>{left ? `${left} until return` : 'Window closed'}</strong>
+      <strong>{left ? `${left} ${left === 1 ? 'ledger' : 'ledgers'} left` : 'Window closed'}</strong>
     </div>
     <progress max={plan.cutoff - plan.born} value={left} aria-label="Ledgers until return" />
   </div>;
@@ -43,13 +42,8 @@ function Ledger({ state, plan }: { state: Snapshot; plan: Plan }) {
 
 export function Transfer({ id, payer, sender, approve }: Props) {
   const { plan, code, hashes } = findTransfer(id);
-  const [finished, setFinished] = useState(false);
   const job = useTask();
-  const { data, error, refresh } = useLive(async () => {
-    const result = await inspect(plan);
-    if (result.closed) setFinished(true);
-    return result;
-  }, id, finished ? 0 : 5000);
+  const { data, error, refresh } = useLive(() => inspect(plan), id, 5000, state => state.closed);
   const { phase, action } = data ?? {};
   const canSign = phase === 'prepared' && approve && (data?.ledger ?? 0) + 3 < plan.cutoff;
   const share = data ? data.held > 0n : Boolean(hashes.fund);
@@ -76,7 +70,7 @@ export function Transfer({ id, payer, sender, approve }: Props) {
       <a href="#" class="row link"><ArrowLeft size={17} />Back to {sender ? 'wallet' : 'relay'}</a>
       <button class="row link" disabled={job.busy} onClick={refresh}><RefreshCw size={15} />Refresh status</button>
     </div>
-    <h1>{phase ? status[phase] : 'Transfer details'}</h1>
+    <h1 aria-live="polite">{phase ? status[phase] : 'Transfer details'}</h1>
     <div class="columns">
       <div class="stack">
         <Instructions plan={plan} state={data} />

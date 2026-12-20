@@ -13,7 +13,7 @@ export const status: Record<Phase, string> = {
 };
 
 function ActivityRow({ plan, date }: { plan: Plan; date: number }) {
-  const { data, error } = useLive(() => inspect(plan, false), plan.transit);
+  const { data, error } = useLive(() => inspect(plan, false), plan.transit, 20_000, state => state.closed);
   return <a class="activity-row" href={`#transfer/${plan.transit}`}>
     <span class="round"><ArrowUpRight size={18} /></span>
     <div class="grow">
@@ -35,7 +35,7 @@ export function Activity({ wallet, compact = false }: { wallet?: string; compact
   const items = recent(wallet);
   return <section class="panel stack recent">
     <div class="between">
-      <h2 class="row"><History size={19} />{compact ? 'Recent transfers' : 'Transfer activity'}</h2>
+      {compact ? <h2 class="row"><History size={19} />Recent transfers</h2> : <h1>Transfer activity</h1>}
       {compact && items.length > 0 && <a class="link" href="#activity">View all</a>}
     </div>
     {!items.length ? <div class="empty stack tight">
@@ -47,7 +47,7 @@ export function Activity({ wallet, compact = false }: { wallet?: string; compact
         {items.slice(page * size, (page + 1) * size).map(item =>
           <ActivityRow key={item.plan.transit} plan={item.plan} date={item.savedAt} />)}
       </div>
-      {!compact && <div class="between">
+      {!compact && items.length > size && <div class="between">
         <button class="link" disabled={!page} onClick={() => setPage(page - 1)}>Newer</button>
         <span class="small muted">Page {page + 1} of {Math.ceil(items.length / size)}</span>
         <button class="link" disabled={(page + 1) * size >= items.length} onClick={() => setPage(page + 1)}>Older</button>
