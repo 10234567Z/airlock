@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomInt } from 'node:crypto';
-import { access } from 'node:fs/promises';
-import { firefox } from 'playwright-core';
+import { firefox, webkit } from 'playwright-core';
 import { decode } from '../../src/core/code.ts';
+import { confirmation } from '../../src/stellar/confirmation.ts';
 import { classic, walletBalance } from '../../src/stellar/network.ts';
 import { inbox } from '../../src/stellar/incoming.ts';
 import { verifyRequirement } from '../requirement.mjs';
 import { setRequirement } from './requirement.mjs';
+import { interruptedApproval } from './backup.mjs';
 import { cameraFile, device, launch, output, screenshot, service } from './devices.mjs';
 import { interruptedDeposit } from './interruption.mjs';
 import { retainedBalance } from './retained.mjs';
@@ -16,11 +17,16 @@ import { approveDraft, checkRequest, createWallet, prepare, prepareDraft, reques
 import { fillLine, releaseEmpty, restrictedReceiver, settle, sponsored, submitEmpty } from './checks.mjs';
 
 // Opt-in only. Every balance and outcome comes from public Testnet.
-const firefoxRelay = process.argv.includes('--firefox-relay');
+const choices = [firefox, webkit].filter(engine => process.argv.includes(`--${engine.name()}-relay`));
+assert.ok(choices.length <= 1, 'Choose one relay browser.');
+const [otherBrowser] = choices;
+const backup = process.argv.includes('--backup');
 const hosted = process.argv.includes('--public-relay');
 const deployed = new URL('https://10234567z.github.io/airlock/');
 const publicRelay = new URL('relay/', deployed);
-if (firefoxRelay) await access(firefox.executablePath());
+// Fail before creating accounts if the optional browser or its OS libraries
+// are missing. Settlement still requires a fresh process after shutdown.
+if (otherBrowser) await (await otherBrowser.launch()).close();
 const units = () => BigInt(randomInt(100_000, 1_000_000));
 const amount = units();
 const expired = units();
@@ -68,16 +74,19 @@ try {
   const timeout = await prepare(sender, {
     amount: expired, recipient: payment.recipient, memo: { type: 'text', value: crypto.randomUUID().slice(0, 24) },
   }, 12, 'timeout');
-  const delivery = await prepare(sender, payment, 60, 'delivery', filename, decode(empty).transit);
-  const camera = firefoxRelay ? undefined : await cameraFile(sender);
-  assert.equal(await walletBalance(id), 0n);
-  assert.ok(sponsored((await classic(delivery.plan.sponsor)).account) > 0);
+  await prepareDraft(sender, payment, 60, 'delivery', filename, decode(empty).transit);
+  const delivery = backup ? await interruptedApproval(sender, payment) :
+    await approveDraft(sender, payment, 'delivery');
+  const camera = otherBrowser || backup ? undefined : await cameraFile(sender);
 
   assert.ok(gatewayUsed, 'The wallet must use its own RPC gateway.');
   await wallet.stop();
   await sender.close();
   console.log('Wallet server stopped and HTTP connection refused. Starting a new browser.');
-  const independent = firefoxRelay ? await firefox.launch() : await launch(camera);
+  if (backup) assert.ok((await confirmation(delivery.hash, true)).receipt);
+  assert.equal(await walletBalance(id), 0n);
+  assert.ok(sponsored((await classic(delivery.plan.sponsor)).account) > 0);
+  const independent = otherBrowser ? await otherBrowser.launch() : await launch(camera);
   browsers.push(independent);
   console.log('Independent relay:', relayURL, independent.browserType().name(), independent.version());
   const walletCalls = [];

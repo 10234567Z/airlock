@@ -93,7 +93,7 @@ export async function verifyBoundaries(payer, plan) {
   assert.equal((await classic(plan.transit)).line.balance, plan.amount);
 }
 
-export async function settle(page, { filename, plan }, mode, payer, expected, camera = false) {
+export async function settle(page, { filename, plan, hash }, mode, payer, expected, camera = false) {
   const deliver = mode === 'delivery';
   if (!deliver) await page.getByRole('link', { name: 'Relay', exact: true }).click();
   if (camera) await click(page, 'Scan QR');
@@ -124,6 +124,7 @@ export async function settle(page, { filename, plan }, mode, payer, expected, ca
   assert.equal(state.phase, deliver ? 'delivered' : 'returned');
   assert.equal(state.closed, true);
   const { fund, result, close } = settlement(plan, state.events);
+  if (hash) assert.equal(fund.hash, hash);
   assert.equal(result.kind, deliver ? 'payment' : 'return');
   assert.equal(fund.payer, plan.sponsor);
   assert.equal(await verifyApproval(plan, fund), expected.origin);
