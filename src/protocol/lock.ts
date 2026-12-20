@@ -2,9 +2,10 @@ import { Keypair, Operation, type Transaction, type xdr } from '@stellar/stellar
 import { type Payment, type Plan } from '../core/code.ts';
 import { decimal, ensure, hex } from '../core/values.ts';
 import { checkDestination, classic, server, usdc, walletBalance } from '../stellar/network.ts';
-import { type Payer, type Progress, submit, transaction } from '../stellar/submit.ts';
+import { accountXlm, baseReserve } from '../stellar/reserves.ts';
+import { inclusionFee, maxFee, type Payer, type Progress, submit, transaction } from '../stellar/submit.ts';
 import { type Wallet, readSigner } from '../stellar/wallet.ts';
-import { baseSequence, firstSequence, instructions, setupWidth } from './instructions.ts';
+import { baseSequence, firstSequence, instructions, setupWidth, signerCount } from './instructions.ts';
 
 export function verifyLock(p: Plan, account: xdr.AccountEntry, line: xdr.TrustLineEntry) {
   ensure(hex(account.thresholds.value) === '00010101', 'The transfer account is not locked.');
@@ -51,19 +52,38 @@ export function setup(p: Plan) {
   ];
 }
 
+export function setupCost(base: bigint) {
+  // Two reserve units for the account, one trustline and each signer.
+  // Five non-signer operations: begin, create, trust, thresholds and end.
+  return { reserve: base * BigInt(3 + signerCount), fee: BigInt(inclusionFee) * BigInt(5 + signerCount) };
+}
+
+type Cost = ReturnType<typeof setupCost>;
+
+export function checkSetupCost(reviewed: Cost, base: bigint, available: bigint, bid: bigint) {
+  const { reserve, fee } = setupCost(base);
+  ensure(reviewed.reserve === reserve && reviewed.fee === fee && fee === bid,
+    'Setup costs changed. Refresh the balance and review the reserve again.');
+  // Leave room for the separate passkey funding transaction.
+  ensure(available >= reserve + fee + maxFee,
+    'Insufficient available Testnet XLM. Release reserves on completed transfers in Activity.');
+}
+
 export async function seal(
-  payer: Payer, wallet: Wallet, payment: Payment, window: number, progress: Progress,
+  payer: Payer, wallet: Wallet, payment: Payment, window: number, reviewed: Cost, progress: Progress,
   remember: (plan: Plan, setupHash: string) => void,
 ) {
   progress('Checking wallet and receiving trustline');
-  const [balance, signer] = await Promise.all([
-    walletBalance(wallet.id), readSigner(wallet.id), checkDestination(payment.recipient, payment.amount),
+  const [balance, signer, { account }, base] = await Promise.all([
+    walletBalance(wallet.id), readSigner(wallet.id), classic(payer.id), baseReserve(),
+    checkDestination(payment.recipient, payment.amount),
   ]);
+  ensure(account, 'Reconnect your passkey to activate the fee account.');
   ensure(balance >= payment.amount, 'This amount exceeds the USDC in your wallet.');
   ensure(signer === wallet.publicKey, 'Wallet signer changed. Reconnect your passkey.');
   progress('Locking the payment and return instructions');
   const temporary = Keypair.random();
-  const builder = await transaction(payer);
+  const builder = await transaction(payer, account.seqNum);
   const born = (await server.getHealth()).latestLedger + 1;
   const plan: Plan = {
     ...payment, sponsor: payer.id, transit: temporary.publicKey(), wallet: wallet.id,
@@ -72,6 +92,7 @@ export async function seal(
   builder.setLedgerbounds(born, born + setupWidth);
   for (const operation of setup(plan)) builder.addOperation(operation);
   const tx = builder.build();
+  checkSetupCost(reviewed, base, accountXlm(base, account).available, BigInt(tx.fee));
   tx.sign(temporary);
   const receipt = await submit(payer, tx, id => remember(plan, id));
   progress('Verifying the disabled key and all authorizations');

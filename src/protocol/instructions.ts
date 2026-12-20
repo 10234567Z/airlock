@@ -25,6 +25,10 @@ const budgets = [
   { cpu: 10_000_000, read: 10_000, write: 4_096, fee: 9_000_000n },
 ];
 
+// Delivery, close after delivery, close unused, then a return and a close
+// for each resource budget. Each instruction needs its own signer.
+export const signerCount = 3 + 2 * budgets.length;
+
 function returnToWallet(p: Plan, index: number) {
   const { cpu, read, write, fee } = budgets[index]!;
   const op = transfer(p.transit, p.wallet, p.amount);

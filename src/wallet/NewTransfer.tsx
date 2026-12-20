@@ -4,7 +4,7 @@ import { payerBusy, withIdlePayer } from '../browser/deposits.ts';
 import { remember } from '../browser/journal.ts';
 import { parseRequest } from '../core/request.ts';
 import { amountOf, checkAccount, decimal, ensure, stellarMemo, type DepositMemo } from '../core/values.ts';
-import { seal } from '../protocol/lock.ts';
+import { seal, setupCost } from '../protocol/lock.ts';
 import { Alert, Busy } from '../ui/common.tsx';
 import { AmountField, MemoField } from '../ui/Fields.tsx';
 import { useTask } from '../ui/hooks.ts';
@@ -15,7 +15,7 @@ import { usePreviousTransfer } from './PreviousTransfer.tsx';
 
 type Props = WalletProps & { request?: string };
 
-export function NewTransfer({ wallet, payer, status, request, setDeposit }: Props) {
+export function NewTransfer({ wallet, payer, status, reserve, request, setDeposit }: Props) {
   const balance = status?.balance;
   const [recipient, setRecipient] = useState('');
   const [value, setValue] = useState('');
@@ -26,6 +26,7 @@ export function NewTransfer({ wallet, payer, status, request, setDeposit }: Prop
   const keepDraft = useRef(false);
   const job = useTask();
   const previous = usePreviousTransfer(wallet.id, recipient, value, memo);
+  const cost = reserve.data ? setupCost(reserve.data) : undefined;
   const missing = imported && balance !== undefined ? amountOf(value) - balance : 0n;
   useLayoutEffect(() => {
     if (previous.review && job.error === payerBusy) job.clear();
@@ -76,10 +77,11 @@ export function NewTransfer({ wallet, payer, status, request, setDeposit }: Prop
       checkAccount(recipient);
       stellarMemo(memo);
       ensure(balance !== undefined && balance >= amount, 'Add USDC or reduce the amount to fit your balance.');
+      ensure(cost, 'Check the Testnet reserve before preparing a transfer.');
       const payment = { amount, recipient, memo };
       await withIdlePayer(payer, async () => {
         if (!previous.check(payment)) return;
-        const { plan } = await seal(payer, wallet, payment, ledgers, progress,
+        const { plan } = await seal(payer, wallet, payment, ledgers, cost, progress,
           (p, setup) => remember(p, { setup }));
         const route = `#transfer/${plan.transit}`;
         if (request !== undefined) location.replace(route);
@@ -148,11 +150,16 @@ export function NewTransfer({ wallet, payer, status, request, setDeposit }: Prop
         </button>
         <p class="hint">You need {decimal(missing)} more USDC for this request. Review the deposit first, then prepare the transfer.</p>
       </> : <>
-        <button class="btn" disabled={job.busy || !balance}>
+        {Boolean(balance) && (cost ? <div class="details">
+          <div><span>Temporary reserve</span><strong>{decimal(cost.reserve)} XLM</strong></div>
+          <div><span>Maximum setup fee</span><strong>{decimal(cost.fee)} XLM</strong></div>
+        </div> : reserve.error ? <Alert text={reserve.error} retry={reserve.refresh} /> :
+          <Busy step="Checking the Testnet reserve" />)}
+        <button class="btn" disabled={job.busy || !balance || !cost}>
           {job.busy ? <Busy step={job.step} /> : <>Prepare transfer<ArrowRight size={17} /></>}
         </button>
         <p class="hint">{balance === 0n ? 'Add USDC to prepare a transfer.' :
-          'Preparation reserves Testnet XLM. Your USDC stays in your wallet until passkey approval.'}</p>
+          'Closing the transfer releases the remaining reserve. USDC moves only after passkey approval.'}</p>
       </>}
     </form>
   </section>;

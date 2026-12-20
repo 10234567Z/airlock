@@ -1,5 +1,5 @@
 import {
-  TransactionBuilder, type FeeBumpTransaction, type Transaction, type xdr,
+  Account, TransactionBuilder, type FeeBumpTransaction, type Transaction, type xdr,
 } from '@stellar/stellar-sdk';
 import { ensure, hex } from '../core/values.ts';
 import { confirmation, resultCode, SubmissionError, type Receipt } from './confirmation.ts';
@@ -17,8 +17,8 @@ export type Progress = (step: string) => void;
 export const inclusionFee = '1000'; // Maximum bid per operation in stroops.
 export const maxFee = 10_000_000n;
 
-export async function transaction(payer: Payer) {
-  const source = await server.getAccount(payer.id);
+export async function transaction(payer: Payer, sequence?: bigint) {
+  const source = sequence === undefined ? await server.getAccount(payer.id) : new Account(payer.id, String(sequence));
   return new TransactionBuilder(source, { fee: inclusionFee, networkPassphrase: network })
     .setTimeout(120);
 }
