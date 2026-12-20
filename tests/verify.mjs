@@ -18,7 +18,7 @@ async function read(path) {
 
 await checkNetwork();
 const records = JSON.parse(await readFile(new URL('../docs/receipts.json', import.meta.url), 'utf8'));
-for (const { code, outcome, settlement, failures = [], approvalOrigin } of records) {
+for (const { code, outcome, settlement, failures = [], approvalOrigin, relayPayer } of records) {
   const plan = decode(code);
   const state = await inspect(plan);
   assert.ok(state.closed);
@@ -37,6 +37,11 @@ for (const { code, outcome, settlement, failures = [], approvalOrigin } of recor
     hash: settlement, fee: result.fee, ledger: result.ledger,
   });
   assert.notEqual(result.payer, plan.sponsor);
+  if (relayPayer) {
+    assert.equal(result.payer, relayPayer);
+    assert.equal(close.payer, relayPayer);
+    assert.equal(fund.payer, plan.sponsor);
+  }
   assert.equal(result.ledger < plan.cutoff, delivered);
   const failed = state.events.filter(e => e.failure);
   assert.deepEqual(failed.map(e => ({ kind: e.kind, code: e.failure })), failures);
