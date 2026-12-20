@@ -73,6 +73,31 @@ export async function request(receiver, amount) {
   return { filename, payment, url };
 }
 
+export async function checkRequest(page, url, payment) {
+  await page.goto(url);
+  await page.getByText(/Request imported/).waitFor();
+  const amount = page.getByLabel('Amount');
+  const address = page.getByLabel('Recipient address');
+  const memo = page.getByLabel('Deposit memo');
+  assert.equal(await memo.inputValue(), payment.memo.value);
+  for (const field of [amount, address, memo]) assert.ok(await field.isDisabled());
+  await click(page, 'Edit details');
+  await address.fill(payment.recipient.slice(1));
+  assert.equal(await memo.inputValue(), '');
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.bringToFront();
+  await page.evaluate(() => navigator.clipboard.writeText('12\n34'));
+  for (const field of [amount, memo]) {
+    await field.fill('99');
+    await field.press('ControlOrMeta+v');
+    assert.equal(await field.inputValue(), '');
+  }
+  const tooPrecise = '922337203685.47758071';
+  await amount.fill(tooPrecise);
+  assert.equal(await amount.inputValue(), tooPrecise);
+  assert.equal(await page.getByRole('alert').filter({ hasText: 'single line' }).count(), 1);
+}
+
 export async function prepareDraft(page, payment, ledgers, name, requestImage) {
   await page.getByRole('link', { name: 'Wallet', exact: true }).click();
   await page.locator('nav a[aria-current="page"][href="#"]').waitFor();

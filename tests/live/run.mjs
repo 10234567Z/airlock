@@ -4,7 +4,7 @@ import { classic, walletBalance } from '../../src/stellar/network.ts';
 import { incoming } from '../../src/stellar/incoming.ts';
 import { cameraFile, device, launch, output, screenshot, service } from './devices.mjs';
 import { interruptedDeposit } from './interruption.mjs';
-import { createWallet, prepare, prepareDraft, request } from './wallet.mjs';
+import { checkRequest, createWallet, prepare, prepareDraft, request } from './wallet.mjs';
 import { fillLine, releaseEmpty, restrictedReceiver, settle, sponsored, submitEmpty } from './checks.mjs';
 
 // Opt-in only. Every balance and outcome comes from public Testnet.
@@ -34,9 +34,7 @@ try {
   ]);
   await interruptedDeposit(sender, id, expired);
   assert.equal(new URL(url).origin, wallet.origin);
-  await sender.goto(url);
-  await sender.getByText(/Request imported/).waitFor();
-  assert.equal(await sender.getByLabel('Deposit memo').inputValue(), payment.memo.value);
+  await checkRequest(sender, url, payment);
 
   await prepareDraft(sender, payment, 60, 'unfunded');
   const empty = await submitEmpty(sender, limited);

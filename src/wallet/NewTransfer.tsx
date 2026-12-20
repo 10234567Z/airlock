@@ -23,11 +23,12 @@ export function NewTransfer({ wallet, payer, balance, request }: Props) {
   const job = useTask();
 
   function load(text: string) {
+    setImported(false);
+    setRecipient('');
+    setMemo({ type: 'id', value: '' });
     if (text.startsWith('G')) {
       checkAccount(text);
       setRecipient(text);
-      setMemo({ type: 'id', value: '' });
-      setImported(false);
     } else {
       const request = parseRequest(text);
       setValue(decimal(request.amount));
@@ -64,15 +65,24 @@ export function NewTransfer({ wallet, payer, balance, request }: Props) {
       </button>
     </div>
     {scan && !job.busy && <Scan onCode={load} />}
-    {imported && <div class="note">Request imported. Confirm the amount, address and memo with the recipient.</div>}
+    {imported && <div class="note stack tight">
+      Request imported. This request is unsigned. Verify the amount, address and memo with the recipient.
+      <button type="button" class="link row" disabled={job.busy} onClick={() => setImported(false)}>
+        Edit details
+      </button>
+    </div>}
     <form onSubmit={e => { e.preventDefault(); prepare(); }}>
-      <fieldset class="stack" disabled={job.busy}>
-        <AmountField value={value} set={setValue} max={balance} />
+      <fieldset class="stack" disabled={job.busy || imported}>
+        <AmountField value={value} set={setValue} max={imported ? undefined : balance} />
         <div class="field">
           <label for="recipient">Recipient address</label>
           <textarea id="recipient" class="mono" rows={2} name="destination" required spellcheck={false}
             autoComplete="off" autoCapitalize="off" value={recipient}
-            onInput={e => setRecipient(e.currentTarget.value.trim())}
+            onInput={e => {
+              const next = e.currentTarget.value.trim();
+              if (recipient && next !== recipient && memo.value) setMemo({ type: 'id', value: '' });
+              setRecipient(next);
+            }}
             onPaste={e => {
               const pasted = e.clipboardData?.getData('text').trim();
               if (!pasted?.startsWith('web+stellar:')) return;
@@ -84,6 +94,8 @@ export function NewTransfer({ wallet, payer, balance, request }: Props) {
           </span>
         </div>
         <MemoField memo={memo} set={setMemo} />
+      </fieldset>
+      <fieldset class="stack" disabled={job.busy}>
         <div class="field">
           <label for="window" class="row"><Clock3 size={15} />Delivery window</label>
           <select id="window" name="window" value={ledgers} onChange={e => setLedgers(Number(e.currentTarget.value))}>
