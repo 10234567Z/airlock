@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { withIdlePayer } from '../browser/deposits.ts';
 import { devicePayer } from '../browser/device.ts';
 import { disconnect, remember, walletRecord, watchWallet } from '../browser/journal.ts';
 import { signChallenge } from '../browser/passkey.ts';
@@ -56,9 +57,10 @@ function App() {
         route === 'receive' ? <Receive payer={payer} /> :
           route === 'activity' ? <Activity wallet={wallet.id} /> :
             route.startsWith('transfer/') ?
-              <Transfer id={route.slice(9)} key={route} payer={payer} sender approve={async (plan, progress) => {
-                await fund(payer, wallet, plan, signChallenge, progress, id => remember(plan, { fund: id }));
-              }} /> : <Dashboard wallet={wallet} payer={payer} request={request} />}
+              <Transfer id={route.slice(9)} key={route} payer={payer} sender
+                approve={(plan, progress) => withIdlePayer(payer, async () => {
+                  await fund(payer, wallet, plan, signChallenge, progress, id => remember(plan, { fund: id }));
+                })} /> : <Dashboard wallet={wallet} payer={payer} request={request} />}
   </Shell>;
 }
 

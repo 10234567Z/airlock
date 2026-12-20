@@ -8,7 +8,7 @@ export const payerBusy = 'Another tab is using this fee account. Wait for it to 
 
 // One tab owns both steps. A second tab must not acknowledge a completed
 // exchange while the first is still preparing the corresponding deposit.
-function exclusive<T>(payer: Payer, task: () => Promise<T>) {
+async function exclusive<T>(payer: Payer, task: () => Promise<T>) {
   ensure(navigator.locks, 'Use a browser with Web Locks support to continue.');
   return navigator.locks.request(key(payer), { ifAvailable: true }, lock => {
     ensure(lock, payerBusy);
@@ -51,11 +51,11 @@ export function acknowledge(payer: Payer, hash: string) {
   return exclusive(payer, async () => clear(payer, hash));
 }
 
-// Other optional fee-account operations must not take the sequence number
-// needed to complete a deposit after its exchange has already settled.
+// Claim the fee account before prompting for approval. A queued signature
+// could outlive its review or take the sequence needed for a wallet deposit.
 export function withIdlePayer<T>(payer: Payer, task: () => Promise<T>) {
   return exclusive(payer, async () => {
-    ensure(!lastSubmission(payer), 'Review the previous transaction before continuing.');
+    ensure(!lastSubmission(payer), 'Review the previous transaction first. Select “Check previous deposit” in the wallet.');
     return task();
   });
 }
