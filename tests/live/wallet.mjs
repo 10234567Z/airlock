@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { decode } from '../../src/core/code.ts';
+import { amountOf, decimal } from '../../src/core/values.ts';
+import { parseRequest } from '../../src/core/request.ts';
+import { classic, walletBalance } from '../../src/stellar/network.ts';
+import { click, heading, output, screenshot } from './devices.mjs';
+
+export async function createWallet(page, total) {
+  await click(page, 'Create passkey wallet');
+  await heading(page, 'Passkey wallet');
+  await page.locator('[data-balance]').waitFor();
+  await screenshot(page, 'wallet');
+  await screenshot(page, 'wallet-phone', 390, 844);
+  await page.locator('.balance summary').click();
+  const id = await page.locator('.balance .identifier code').first().innerText();
+  assert.equal(await walletBalance(id), 0n);
+  console.log('Passkey wallet', id);
+  await click(page, 'Disconnect wallet');
+  await click(page, 'Disconnect');
+  await click(page, 'Use existing passkey');
+  await heading(page, 'Passkey wallet');
+  await page.locator('.balance summary').click();
+  assert.equal(await page.locator('.balance .identifier code').first().innerText(), id);
+  await page.locator('.balance summary').click();
+  await click(page, 'Add USDC');
+  const modal = page.getByRole('dialog');
+  await modal.getByLabel('Amount').fill(decimal(total));
+  await click(modal, 'Review deposit');
+  await click(modal, 'Confirm deposit');
+  await heading(modal, 'USDC added');
+  await screenshot(page, 'deposit');
+  const receipts = await modal.locator('a').evaluateAll(links => links.map(a => a.href));
+  console.log('Exchange and deposit:', receipts);
+  await click(modal, 'Done');
+  await page.locator('[data-balance]').filter({ hasText: decimal(total) }).waitFor();
+  assert.equal(await walletBalance(id), total);
+  return id;
+}
+
+export async function request(receiver, amount) {
+  await receiver.getByRole('link', { name: 'Receive' }).click();
+  await click(receiver, 'Enable USDC deposits');
+  await receiver.getByLabel('Amount').fill(decimal(amount));
+  await click(receiver, 'Generate a memo ID');
+  await click(receiver, 'Create request');
+  const qr = receiver.locator('.qr img');
+  await qr.waitFor();
+  const text = await receiver.locator('.qr textarea').inputValue();
+  const filename = `${output}/request.png`;
+  await qr.screenshot({ path: filename });
+  const payment = parseRequest(text);
+  assert.equal(payment.amount, amount);
+  assert.equal((await classic(payment.recipient)).line.balance, 0n);
+  console.log('Classic receiver', payment.recipient);
+  return { filename, payment };
+}
+
+export async function prepare(page, payment, ledgers, name, requestImage) {
+  await page.getByRole('link', { name: 'Wallet', exact: true }).click();
+  if (requestImage) {
+    await click(page, 'Scan request');
+    await page.locator('input[type="file"]').setInputFiles(requestImage);
+    await page.waitForFunction(() => document.querySelector('[name=destination]')?.value);
+  } else {
+    await page.getByLabel('Amount').fill(decimal(payment.amount));
+    await page.getByLabel('Recipient address').fill(payment.recipient);
+    if (payment.memo.type === 'text') await click(page, 'Text');
+    await page.getByLabel('Deposit memo').fill(payment.memo.value);
+  }
+  assert.equal(amountOf(await page.getByLabel('Amount').inputValue()), payment.amount);
+  assert.equal(await page.getByLabel('Recipient address').inputValue(), payment.recipient);
+  assert.equal(await page.getByLabel('Deposit memo').inputValue(), payment.memo.value);
+  await page.getByLabel('Delivery window').selectOption(String(ledgers));
+  await click(page, 'Prepare transfer');
+  await heading(page, 'Awaiting approval');
+  await screenshot(page, `${name}-review`);
+  await click(page, 'Approve with passkey');
+  await heading(page, 'Ready to deliver');
+  await screenshot(page, `${name}-ready`);
+  await screenshot(page, `${name}-mobile`, 360, 800);
+  const code = await page.locator('.qr textarea').inputValue();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByText('Save QR').click()]);
+  const filename = `${output}/${name}.png`;
+  await download.saveAs(filename);
+  const plan = decode(code);
+  assert.equal(plan.amount, payment.amount);
+  assert.deepEqual(plan.memo, payment.memo);
+  assert.equal(plan.recipient, payment.recipient);
+  assert.equal((await classic(plan.transit)).line.balance, plan.amount);
+  console.log('Funded', name, plan.transit);
+  return { code, plan, filename };
+}
