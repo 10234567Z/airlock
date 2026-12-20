@@ -25,8 +25,8 @@ export async function scanner() {
       ? [source.videoWidth, source.videoHeight] : [source.width, source.height];
     if (!w || !h) return;
     const scale = Math.min(1, 1600 / Math.max(w, h));
-    const width = canvas.width = Math.round(w * scale);
-    const height = canvas.height = Math.round(h * scale);
+    const width = canvas.width = Math.max(1, Math.round(w * scale));
+    const height = canvas.height = Math.max(1, Math.round(h * scale));
     ctx.drawImage(source, 0, 0, width, height);
     const { data } = ctx.getImageData(0, 0, width, height);
     return decode(data, width, height, { inversionAttempts: 'dontInvert' })?.data;
@@ -36,7 +36,10 @@ export async function scanner() {
 export async function scanFile(file: File) {
   ensure(file.size <= 12 * 1024 * 1024 && /^image\/(png|jpeg|webp)$/.test(file.type),
     'Choose a PNG, JPEG or WebP image up to 12 MB.');
-  const image = await createImageBitmap(file);
+  ensure(typeof createImageBitmap === 'function', 'This browser cannot read images. Paste the code instead.');
+  const image = await createImageBitmap(file).catch(() => {
+    throw new Error('Could not read the image. Choose a valid PNG, JPEG or WebP file.');
+  });
   try {
     const scan = await scanner();
     const text = scan(image);

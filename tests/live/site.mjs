@@ -77,6 +77,15 @@ try {
   await heading(courier, 'Transfer relay');
   await courier.locator('.network.online').waitFor();
   await screenshot(courier, 'site-relay');
+  await context.grantPermissions([], { origin: relay.origin });
+  await click(courier, 'Scan QR');
+  const camera = courier.getByRole('dialog');
+  await camera.getByRole('alert').filter({ hasText: 'load a QR image' }).waitFor();
+  await click(camera, 'Close');
+  await courier.getByLabel('Load QR image').setInputFiles({
+    name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('invalid'),
+  });
+  await courier.getByRole('alert').filter({ hasText: 'Could not read the image' }).waitFor();
   await courier.getByLabel('Transfer code').fill(examples[0].code);
   await click(courier, 'Verify transfer');
   await heading(courier, 'Delivered');

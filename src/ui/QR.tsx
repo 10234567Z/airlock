@@ -1,7 +1,7 @@
 import { Camera, Download, ImageUp } from 'lucide-preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { qrImage, scanFile, scanner } from '../browser/qr.ts';
-import { Alert, CopyButton, Modal } from './common.tsx';
+import { Alert, Busy, CopyButton, Modal } from './common.tsx';
 import { message, useTask } from './hooks.ts';
 
 export function QR({ code, name }: { code: string; name: string }) {
@@ -25,6 +25,7 @@ export function QR({ code, name }: { code: string; name: string }) {
 function CameraView({ finish }: { finish: (text?: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState('');
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     let stopped = false;
     let stream: MediaStream | undefined;
@@ -34,47 +35,64 @@ function CameraView({ finish }: { finish: (text?: string) => void }) {
       stream?.getTracks().forEach(track => track.stop());
       clearTimeout(timer);
     };
+    function fail(cause: unknown) {
+      if (!stopped) setError(`${message(cause)} You can load a QR image or paste the code instead.`);
+      stop();
+    }
     async function start() {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access is unavailable.');
       const scan = await scanner();
       if (stopped) return;
       stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
       });
       if (stopped) return stop();
+      for (const track of stream.getVideoTracks()) {
+        track.onended = () => fail(new Error('The camera disconnected.'));
+      }
       const player = video.current!;
       player.srcObject = stream;
       await player.play();
+      if (stopped) return;
+      setReady(true);
       function capture() {
         if (stopped) return;
-        const text = scan(player);
-        if (text) return finish(text);
-        timer = window.setTimeout(capture, 200);
+        try {
+          const text = scan(player);
+          if (text) {
+            stop();
+            return finish(text);
+          }
+          timer = window.setTimeout(capture, 200);
+        } catch (cause) { fail(cause); }
       }
       capture();
     }
-    start().catch(e => { if (!stopped) setError(message(e)); stop(); });
+    start().catch(fail);
     return stop;
   }, []);
 
   return <Modal title="Scan a QR code" close={() => finish()}>
     {error ? <Alert text={error} /> : <div class="stack">
+      {!ready && <Busy step="Opening the camera" />}
       <video ref={video} muted playsInline class="wide" />
-      <p class="small">Keep the full QR in view. Camera frames stay on this device.</p>
+      <p class="small">Allow camera access and keep the full QR in view. Frames stay on this device.</p>
     </div>}
   </Modal>;
 }
 
-export function Scan({ onCode }: { onCode: (text: string) => void }) {
+export function Scan({ onCode, disabled }: { onCode: (text: string) => void; disabled?: boolean }) {
   const [scanning, setScanning] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const task = useTask();
   return <div class="stack tight">
     <div class="row wrap">
-      <button type="button" class="btn secondary compact" onClick={() => setScanning(true)}>
+      <button type="button" class="btn secondary compact" disabled={disabled || task.busy}
+        onClick={() => { task.clear(); setScanning(true); }}>
         <Camera size={16} />Scan QR
       </button>
-      <button type="button" class="btn secondary compact" onClick={() => file.current?.click()}>
-        <ImageUp size={16} />Load image
+      <button type="button" class="btn secondary compact" disabled={disabled || task.busy} onClick={() => file.current?.click()}>
+        {task.busy ? <Busy step="Reading QR" /> : <><ImageUp size={16} />Load image</>}
       </button>
     </div>
     <input ref={file} hidden type="file" accept="image/png,image/jpeg,image/webp" aria-label="Load QR image"

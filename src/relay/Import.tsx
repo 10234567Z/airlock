@@ -31,7 +31,7 @@ export function Import({ initial }: { initial?: string }) {
       <h2 class="row"><ScanQrCode size={21} />Open a transfer</h2>
       <p class="small">Scan a transfer QR from the wallet, choose a saved image or paste its code.</p>
     </div>
-    <Scan onCode={open} />
+    <Scan onCode={open} disabled={job.busy} />
     <form onSubmit={e => { e.preventDefault(); open(text); }}>
       <div class="field">
         <label for="code">Transfer code</label>
