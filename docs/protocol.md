@@ -91,6 +91,11 @@ with the exact destination, amount, asset, memo type and value. Any sender
 can fulfill the request. Previously shared copies remain usable; recipients
 should allocate a distinct memo to each request.
 
+After a match, other tabs in the same browser profile hide the payment
+controls and recheck Stellar. If a delayed history page omits a previously
+seen match, Airlock keeps the QR hidden and offers a retry. A saved observation
+alone cannot confirm a deposit. **New request** starts a fresh ledger window.
+
 Several payments can share a transaction hash and memo. Airlock uses the
 [Horizon operation ID](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0035.md)
 to locate the individual payment. It recomputes the Testnet transaction hash
