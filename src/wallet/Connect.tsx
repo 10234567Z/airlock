@@ -3,16 +3,40 @@ import { useState } from 'preact/hooks';
 import receipts from '../../docs/receipts.json' with { type: 'json' };
 import { clearRegistration, pending, saveRegistration, saveWallet } from '../browser/journal.ts';
 import { recover, register } from '../browser/passkey.ts';
+import { parseRequest } from '../core/request.ts';
+import { decimal } from '../core/values.ts';
 import { activate } from '../stellar/payer.ts';
 import type { Payer } from '../stellar/submit.ts';
 import { deploy, type Wallet } from '../stellar/wallet.ts';
 import { Aperture } from '../ui/Aperture.tsx';
 import { Alert, Busy } from '../ui/common.tsx';
-import { useTask } from '../ui/hooks.ts';
+import { message, useTask } from '../ui/hooks.ts';
 import { peer } from '../ui/Shell.tsx';
 
-export function Connect({ payer, error, connected }: {
-  payer?: Payer; error?: string; connected: (wallet: Wallet) => void;
+const example = receipts.find(row => row.approvalOrigin.startsWith('https:') && row.outcome === 'delivered')!;
+
+function RequestPreview({ uri }: { uri: string }) {
+  try {
+    const { amount, recipient, memo } = parseRequest(uri);
+    return <div class="note stack tight">
+      <div class="between wrap">
+        <strong>Request for {decimal(amount)} USDC</strong>
+        <a class="link" href="#">Dismiss</a>
+      </div>
+      <code>{recipient}</code>
+      <div>Memo {memo.type === 'id' ? 'ID' : 'text'}: <bdi>{memo.value}</bdi></div>
+      <span>This request is unsigned. Verify the details with the recipient before you approve.</span>
+    </div>;
+  } catch (error) {
+    return <div class="stack tight">
+      <Alert text={`Cannot import this request. ${message(error)}`} />
+      <a class="link" href="#">Dismiss request</a>
+    </div>;
+  }
+}
+
+export function Connect({ payer, error, connected, request, retry }: {
+  payer?: Payer; error?: string; connected: (wallet: Wallet) => void; request?: string; retry: () => void;
 }) {
   const [current, setCurrent] = useState(pending);
   const job = useTask();
@@ -45,7 +69,7 @@ export function Connect({ payer, error, connected }: {
     <div class="art">
       <Aperture />
       <div class="art-copy stack tight">
-        <h2>Your backup is a QR code.</h2>
+        <h2>Save the transfer QR code.</h2>
         <p>Even if the wallet goes offline, another device can deliver the approved payment or return it after expiry.</p>
       </div>
     </div>
@@ -53,7 +77,8 @@ export function Connect({ payer, error, connected }: {
       <div class="stack">
         <span class="eyebrow row"><ShieldCheck size={17} />Stellar passkey wallet</span>
         <h1>Send USDC with <br />an exact memo.</h1>
-        <p>Choose a classic Stellar account, lock in its deposit memo and approve the transfer with your passkey.</p>
+        {request !== undefined ? <RequestPreview uri={request} /> :
+          <p>Choose a classic Stellar account, lock in its deposit memo and approve the transfer with your passkey.</p>}
       </div>
       <div class="stack tight">
         <button class="btn" onClick={() => open(false)} disabled={disabled}>
@@ -66,10 +91,11 @@ export function Connect({ payer, error, connected }: {
           clearRegistration(); setCurrent(undefined); job.clear();
         }}>Discard unfinished setup</button>}
         {job.busy && <Busy step={job.step} />}
-        <Alert text={error || job.error || (!supported ? 'This browser does not support passkeys.' : '')} />
+        <Alert text={error || job.error || (!supported ? 'This browser does not support passkeys.' : '')}
+          retry={error ? retry : undefined} />
       </div>
       <p class="small">
-        <a class="link" href={`${peer}#receipt/${receipts[0]!.code}`} target="_blank" rel="noreferrer">
+        <a class="link" href={`${peer}#receipt/${example.code}`} target="_blank" rel="noreferrer">
           View a Testnet payment receipt <ArrowUpRight size={14} />
         </a>
       </p>

@@ -57,9 +57,12 @@ export function Shell({ route, relay, disconnect, children }: Props) {
     </footer>
     {help && <Modal title="How Airlock works" close={() => setHelp(false)}>
       <div class="stack small">
+        <p><strong>Get a recipient.</strong> For a first transfer, open{' '}
+          <a class="link" href={`${relay ? '' : peer}#receive`} target="_blank" rel="noreferrer">Receive in the relay</a>,
+          enable USDC deposits and create a request. Open it in the wallet and use Add USDC to fund the payment.</p>
         <p><strong>Prepare.</strong> Enter a classic Testnet address, the required memo type and value, and the USDC amount. Airlock checks the trustline and locks the instructions on Stellar.</p>
         <p><strong>Approve.</strong> Your passkey moves the exact amount into the locked account. Save the QR. Anyone with it can submit the payment and see its details.</p>
-        <p><strong>Settle.</strong> Deliver here or in the independent relay. Once the delivery window closes, someone must submit the return to your wallet.</p>
+        <p><strong>Settle.</strong> Deliver in either app. After expiry, someone must submit the return to the wallet. Once the transfer account is empty, release its XLM reserve.</p>
         <div class="note row"><ShieldCheck size={19} />Check the memo carefully. Stellar cannot undo a completed payment or guarantee a third party credits it.</div>
       </div>
     </Modal>}

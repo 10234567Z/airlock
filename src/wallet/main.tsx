@@ -33,6 +33,7 @@ function Dashboard({ wallet, payer, request }: { wallet: Wallet; payer: Payer; r
 
 function App() {
   const route = useRoute();
+  const request = route.startsWith('pay/') ? route.slice(4) : undefined;
   const [wallet, setWallet] = useState(walletRecord);
   const { data: payer, error, refresh } = useLive(() => devicePayer('wallet'), 'wallet');
   function leave() {
@@ -41,15 +42,14 @@ function App() {
     location.hash = '';
   }
   return <Shell route={route} disconnect={wallet ? leave : undefined}>
-    {!wallet ? <Connect connected={setWallet} payer={payer} error={error} /> :
+    {!wallet ? <Connect connected={setWallet} payer={payer} error={error} request={request} retry={refresh} /> :
       !payer ? error ? <Alert text={error} retry={refresh} /> : <Busy step="Opening your wallet" /> :
         route === 'receive' ? <Receive payer={payer} /> :
           route === 'activity' ? <Activity wallet={wallet.id} /> :
             route.startsWith('transfer/') ?
               <Transfer id={route.slice(9)} key={route} payer={payer} sender approve={async (plan, progress) => {
                 await fund(payer, wallet, plan, signChallenge, progress, id => remember(plan, { fund: id }));
-              }} /> : <Dashboard wallet={wallet} payer={payer}
-                request={route.startsWith('pay/') ? route.slice(4) : undefined} />}
+              }} /> : <Dashboard wallet={wallet} payer={payer} request={request} />}
   </Shell>;
 }
 

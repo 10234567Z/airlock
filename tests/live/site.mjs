@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { decode } from '../../src/core/code.ts';
+import { requestCode } from '../../src/core/request.ts';
 import { click, heading, launch, screenshot } from './devices.mjs';
 
 // Point this at the root of a built site. All network checks are read-only.
@@ -35,7 +37,24 @@ try {
   await screenshot(wallet, 'site-wallet');
   await screenshot(wallet, 'site-mobile', 375, 812);
   const link = await wallet.getByRole('link', { name: 'View a Testnet payment receipt' }).evaluate(a => a.href);
-  assert.equal(link, `${relay.href}#receipt/${examples[0].code}`);
+  const web = examples.find(item => item.approvalOrigin.startsWith('https:') && item.outcome === 'delivered');
+  assert.equal(link, `${relay.href}#receipt/${web.code}`);
+  await click(wallet.getByRole('navigation'), 'How it works');
+  const receive = wallet.getByRole('dialog').getByRole('link', { name: 'Receive in the relay' });
+  assert.equal(await receive.evaluate(a => a.href), `${relay.href}#receive`);
+  await click(wallet.getByRole('dialog'), 'Close');
+
+  const payment = decode(web.code);
+  const request = requestCode(payment);
+  await wallet.goto(`${site.href}#pay/${request}`);
+  await wallet.getByText(payment.memo.value, { exact: true }).waitFor();
+  await wallet.getByText(payment.recipient, { exact: true }).waitFor();
+  await screenshot(wallet, 'site-request', 320, 700);
+  await wallet.goto(`${site.href}#pay/${request}&amount=1`);
+  await wallet.getByRole('alert').filter({ hasText: 'Cannot import' }).waitFor();
+  assert.equal(await wallet.getByText(payment.recipient, { exact: true }).count(), 0);
+  await wallet.getByRole('link', { name: 'Dismiss request' }).click();
+  await wallet.getByRole('alert').waitFor({ state: 'hidden' });
 
   const reader = await browser.newContext();
   observe(reader);
@@ -49,7 +68,7 @@ try {
     assert.equal(await receipts.evaluate(() => localStorage.length), 0);
     assert.deepEqual(await receipts.evaluate(() => indexedDB.databases()), []);
   }
-  await receipts.goto(link.replace(':I:', ':T:'));
+  await receipts.goto(`${relay.href}#receipt/${examples[0].code.replace(':I:', ':T:')}`);
   await receipts.getByRole('alert').filter({ hasText: 'Could not verify' }).waitFor();
   console.log(`Verified ${examples.length} public receipts without creating a fee key. Rejected a changed memo type.`);
 
