@@ -35,6 +35,7 @@ for (const { code, outcome, settlement, failure } of records) {
     const tx = await read(`transactions/${settlement}`);
     assert.equal(tx.memo_type, plan.memo.type);
     assert.equal(tx.memo, plan.memo.value);
+    if (tx.memo_type === 'text') assert.equal(tx.memo_bytes, Buffer.from(plan.memo.value).toString('base64'));
     const { records: operations } = (await read(`transactions/${settlement}/operations`))._embedded;
     assert.equal(operations.length, 1);
     const [op] = operations;

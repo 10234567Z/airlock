@@ -49,7 +49,7 @@ try {
   }
   await receipts.goto(link.replace(':I:', ':T:'));
   await receipts.getByRole('alert').filter({ hasText: 'Could not verify' }).waitFor();
-  console.log('Verified three public receipts without creating a fee key. Rejected a changed memo type.');
+  console.log(`Verified ${examples.length} public receipts without creating a fee key. Rejected a changed memo type.`);
 
   const courier = await context.newPage();
   await courier.goto(relay.href);

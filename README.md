@@ -88,6 +88,11 @@ independent relay to submit all three settlements.
 - [Failed payment to a full trustline](https://horizon-testnet.stellar.org/transactions/751cccac66a9404aca80fc4a68720b096c0f84b0d7d5b612af9018e3c0fd9430)
   and [confirmed return](https://horizon-testnet.stellar.org/transactions/949c728af31f87d29ab392a64207e5a2452d23ca795c1013c227b302ec105ba2)
 
+In a separate run on the public HTTPS site, the wallet
+[approved 0.0549756 USDC](https://horizon-testnet.stellar.org/transactions/24d62c4f39128e38f2ce80a90136349205bd7e39f2bde50ca1ffc702c48ea83d).
+Another browser scanned the QR, [delivered the payment](https://horizon-testnet.stellar.org/transactions/4af2ec6e5737e47f2b3cb7161098d527b948871eba54fd16d10aca46a7bea45b)
+with the exact text `00-b94801b / café+%` and [released the reserve](https://horizon-testnet.stellar.org/transactions/14ff9519eba7e78272194b82bc6931a1a131544ca49929edf74b77f160e027ee).
+
 Run `npm run verify` to check the [public transfer codes](docs/receipts.json)
 against Horizon and RPC. This is read-only. Testnet resets can remove accounts
 and history. The ledger proves payment terms and fee payers. Reproduce the
