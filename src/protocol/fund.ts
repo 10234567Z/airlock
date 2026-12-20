@@ -1,17 +1,12 @@
 import { authorizeInvocation, nativeToScVal, rpc } from '@stellar/stellar-sdk';
 import { type Plan, validate } from '../core/code.ts';
 import { ensure } from '../core/values.ts';
+import type { Assertion } from '../stellar/assertion.ts';
 import { checkDestination, network, server } from '../stellar/network.ts';
 import { type Payer, type Progress, submit, transaction } from '../stellar/submit.ts';
 import { invocation, transfer } from '../stellar/transfer.ts';
 import { readSigner, type Wallet } from '../stellar/wallet.ts';
 import { checkEmpty } from './lock.ts';
-
-type Assertion = {
-  authenticator_data: Uint8Array;
-  client_data_json: Uint8Array;
-  signature: Uint8Array;
-};
 
 export async function fund(
   payer: Payer, wallet: Wallet, p: Plan,
