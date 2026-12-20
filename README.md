@@ -69,11 +69,12 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
    to check its status. Choose **Use details again** only for an intentional
    repeat. Choose a delivery window and check the temporary XLM reserve and
    maximum setup fee. Select **Prepare transfer** to start the ledger
-   countdown. Review the locked instructions and funding fee limit. Approve
-   with your passkey on the device that prepared the transfer.
-4. Save the **transfer QR** or copy its code. This is different from the
-   recipient's payment request. Anyone with the transfer code can see the
-   details and submit the approved transactions.
+   countdown. Review the locked instructions and funding fee limit.
+4. Choose **Save backup QR** and keep the file private. Approve with your
+   passkey on the device that prepared the transfer. When the status reads
+   **Ready to deliver**, you can share the transfer QR or copy its code.
+   This QR is different from the recipient's request. Anyone with it can
+   see the details and submit the approved transactions.
 5. Select **Deliver payment** in either app. To use the independent relay,
    stop the wallet process, open the relay, then scan, upload or paste the
    code. **Receive** checks for a new deposit matching the address, amount,
@@ -82,6 +83,12 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
    to wallet**. Returns require submission. After settlement, select
    **Release reserve** to close the empty transfer account. **Copy receipt
    link** shares the public payment details and transaction history.
+
+**Lost connection during approval.** In the [relay](https://10234567z.github.io/airlock/relay/),
+select **Load image** and choose the backup. The relay checks Stellar and
+waits for funding. It cannot approve the transfer. Check this status before
+starting another payment. If the transfer expires with no funding, release
+the reserve. If it expires with USDC still locked, submit the return first.
 
 **Receiving at a shared address.** In **Relay → Receive**, select **Publish
 requirement** to ask compatible wallets to include a memo. Review the Testnet
@@ -188,8 +195,9 @@ Both payment tests publish the receiving account’s memo requirement and
 check it with the Stellar SDK. They compare the reviewed price limit with the
 exchange operation and actual XLM spent. They also check deposit and funding
 fees, the setup bid and the additional reserve against the wallet’s review.
-The hosted test reopens a paid request and verifies that the sender can
-inspect the original receipt without a second deposit. Append `--minimum`
+The hosted test compares the downloaded QR before approval and after
+funding, checks the backup during an RPC outage and verifies that the
+sender can reopen the paid request without a second deposit. Append `--minimum`
 after the site URL in `test:hosted` to send the smallest possible amount,
 `0.0000001` USDC.
 
@@ -208,6 +216,14 @@ to scan the transfer through Chromium's virtual camera. The test verifies
 the signed wallet origin and checks that the relay's displayed fee account
 paid for settlement and reserve release. It fails if the new browser uses
 the wallet site or calls a local HTTP service.
+
+For a shutdown **during approval**, run
+`npm run test:live -- --public-relay --backup`. Chromium saves the QR before
+the passkey prompt. The test forwards the real funding request, withholds
+the response from the wallet, then stops the server. The next browser
+imports the saved image. To use WebKit for that step, install it with
+`npx playwright-core install webkit` and append `--webkit-relay`. Chromium
+still handles the passkey prompt.
 
 See [How a transfer settles](docs/protocol.md) for the account permissions,
 return sequence, signing model and compatibility requirements.

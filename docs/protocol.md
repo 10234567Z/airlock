@@ -200,9 +200,17 @@ budgets and sequence rules. The relay reconstructs the envelopes locally and
 compares the hashes to the account signers. It never sponsors arbitrary XDR
 from the scanner.
 
-Anyone who sees the code can submit the authorized transactions. Share it
-only when ready to deliver. Stellar verifies the inner transaction even
-when another account pays the outer fee.
+**Save backup QR** downloads the same instructions before approval. Keep
+the file private until Stellar confirms funding: an early submission can
+consume the payment signer on an unfunded account. A saved funding hash
+only identifies an attempted submission. The wallet waits for the locked
+USDC balance before displaying the QR and sharing controls.
+
+If the wallet loses its connection, load the backup in the relay. The
+relay checks the account on Stellar. It cannot produce a missing approval
+and does not attempt delivery against an empty balance. Anyone who sees
+the code can submit the authorized transactions. Stellar verifies the inner
+transaction even when another account pays the outer fee.
 
 ## Sequence and recovery
 
