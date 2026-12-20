@@ -9,7 +9,8 @@
 .proof summary::after { content: "+"; margin-left: auto; font-size: 18px; }
 .proof[open] summary::after { content: "−"; }
 .proof p { font-size: 13px; }
-.actions .qr { padding-top: 18px; border-top: 1px solid var(--line); }
+.actions .qr, .actions .backup { padding-top: 18px; border-top: 1px solid var(--line); }
+.backup a { justify-self: start; min-height: 28px; }
 .actions .hint { text-align: center; }
 .ledger-info { background: var(--paper); padding: 15px; border-radius: 12px; }
 .ledger-info progress { width: 100%; accent-color: var(--green); height: 7px; border: 0; border-radius: 9px; overflow: hidden; }

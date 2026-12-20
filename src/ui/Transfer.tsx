@@ -14,7 +14,7 @@ import { bump, maxFee, type Payer, type Progress } from '../stellar/submit.ts';
 import { status } from './Activity.tsx';
 import { Alert, Busy, CopyButton } from './common.tsx';
 import { useLive, useTask } from './hooks.ts';
-import { QR } from './QR.tsx';
+import { BackupQR, QR } from './QR.tsx';
 import { Instructions, Receipt } from './Receipt.tsx';
 import { peer } from './Shell.tsx';
 
@@ -76,7 +76,10 @@ export function Transfer({ id, payer, sender, approve }: Props) {
   const { phase, action } = data ?? {};
   const original = approve && sender === plan.wallet && payer.id === plan.sponsor;
   const canSign = phase === 'prepared' && original && (data?.ledger ?? 0) + 3 < plan.cutoff;
-  const share = data ? data.held > 0n : Boolean(hashes.fund);
+  // A saved hash only means the wallet tried to submit. Offer a private
+  // download during an outage and wait for the ledger before sharing.
+  const backup = original && (phase === 'prepared' || Boolean(error));
+  const share = data && data.held > 0n;
   const button = action === 'deliver' ? 'Deliver payment' : action === 'return' ?
     'Return to wallet' : 'Release reserve';
 
@@ -132,8 +135,8 @@ export function Transfer({ id, payer, sender, approve }: Props) {
               ? `Release the XLM reserve from ledger #${plan.born + setupWidth}. You can return here from Activity.`
               : 'The account is empty. No reserve release is currently authorized.'}</p>}
           {phase === 'prepared' && !canSign && <div class="note">
-            {original ? 'Too close to expiry to approve. Prepare a new transfer.' :
-              'Use the original wallet and fee account to approve this transfer.'}
+            {original ? 'Too close to expiry to approve. Check the final status before preparing another transfer.' :
+              'Only the original wallet and fee account can approve this transfer. If approval is in progress, this page will update when Stellar confirms funding.'}
           </div>}
           {phase === 'returnable' && <span class="hint">Return attempt {(data.attempt ?? 0) + 1} of 3</span>}
           {action === 'close' && <p class="small">Close the empty transfer account to release its XLM reserve to the sponsor.</p>}
@@ -151,6 +154,7 @@ export function Transfer({ id, payer, sender, approve }: Props) {
           </div>}
         </>}
         <Alert text={job.error} />
+        {backup && <BackupQR id={id} code={code} />}
         {share && <>
           <QR code={code} name={id} />
           {sender && <a class="btn secondary" target="_blank" rel="noreferrer" href={`${peer}#open/${code}`}>

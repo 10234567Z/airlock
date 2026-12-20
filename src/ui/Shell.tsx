@@ -61,7 +61,7 @@ export function Shell({ route, relay, disconnect, children }: Props) {
           <a class="link" href={`${relay ? '' : peer}#receive`} target="_blank" rel="noreferrer">Receive in the relay</a>,
           enable USDC deposits and create a request. Open it in the wallet to review the details and add any missing USDC.</p>
         <p><strong>Prepare.</strong> Enter a classic Testnet address, the required memo type and value, and the USDC amount. Airlock checks the trustline and locks the instructions on Stellar.</p>
-        <p><strong>Approve.</strong> Your passkey moves the exact amount into the locked account. Save the QR. Anyone with it can submit the payment and see its details.</p>
+        <p><strong>Approve.</strong> Save a private backup QR, then use your passkey to fund the locked account. Share the QR only after funding. Anyone with it can see the details and submit the payment.</p>
         <p><strong>Settle.</strong> Deliver in either app. After expiry, someone must submit the return to the wallet. Once the transfer account is empty, release its XLM reserve.</p>
         <div class="note row"><ShieldCheck size={19} />Check the memo carefully. Stellar cannot undo a completed payment or guarantee a third party credits it.</div>
       </div>

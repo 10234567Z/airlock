@@ -4,6 +4,19 @@ import { qrImage, scanFile, scanner } from '../browser/qr.ts';
 import { Alert, Busy, CopyButton, Modal } from './common.tsx';
 import { message, useTask } from './hooks.ts';
 
+// Save the same instructions as the funded transfer without displaying a
+// scannable code to other people before the wallet has funded the account.
+export function BackupQR({ code, id }: { code: string; id: string }) {
+  const image = useMemo(() => qrImage(code), [code]);
+  return <div class="backup stack tight">
+    <a class="link row" download={`airlock-${id}.png`} href={image}>
+      <Download size={16} />Save backup QR
+    </a>
+    <p class="small">If the wallet goes offline, load this file in the relay to check the transfer.
+      Keep it private until funding is confirmed. An early payment attempt can prevent delivery.</p>
+  </div>;
+}
+
 export function QR({ code, name }: { code: string; name: string }) {
   const image = useMemo(() => qrImage(code), [code]);
   const request = name === 'request';
