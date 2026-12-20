@@ -66,11 +66,12 @@ export function checkExtension(tx: Transaction, payer: string, wallet: string, w
 }
 
 export async function reviewExtension(payer: Payer, wallet: Wallet) {
-  const state = await walletStatus(wallet);
+  const state = await walletStatus(wallet, payer.id);
   ensure(state.canExtend, 'Storage was already extended. Refresh your wallet.');
+  ensure(state.payerAccount, 'Reconnect your passkey to activate the fee account.');
   const withBalance = state.balanceUntil !== undefined;
   const data = new SorobanDataBuilder().setReadOnly(keysFor(wallet.id, withBalance)).build();
-  const draft = (await transaction(payer)).setSorobanData(data)
+  const draft = (await transaction(payer, state.payerAccount.seqNum)).setSorobanData(data)
     .addOperation(Operation.extendFootprintTtl({ extendTo: duration })).build();
   const tx = await server.prepareTransaction(draft);
   checkExtension(tx, payer.id, wallet.id, withBalance);
@@ -83,9 +84,13 @@ export async function extendStorage(
   const { tx, state } = review;
   const withBalance = state.balanceUntil !== undefined;
   checkExtension(tx, payer.id, wallet.id, withBalance);
-  const now = await walletStatus(wallet);
+  const now = await walletStatus(wallet, payer.id);
   ensure(now.canExtend && state.instanceUntil === now.instanceUntil && state.balanceUntil === now.balanceUntil,
     'Wallet storage changed. Close this review and check the new dates.');
+  ensure(now.payerAccount && BigInt(tx.sequence) === now.payerAccount.seqNum + 1n,
+    'Your fee account changed. Close this review and check the storage fee again.');
+  ensure(Number(tx.timeBounds?.maxTime) * 1000 > Date.now(),
+    'This storage review expired. Close it and check the storage fee again.');
   return submit(payer, tx);
 }
 
