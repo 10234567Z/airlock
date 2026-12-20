@@ -1,5 +1,6 @@
 import { CircleCheck } from 'lucide-preact';
 import { acknowledge, depositing, type lastSubmission } from '../browser/deposits.ts';
+import { decimal } from '../core/values.ts';
 import { confirmation, SubmissionError } from '../stellar/confirmation.ts';
 import type { Payer } from '../stellar/submit.ts';
 import { Alert, Busy, HashLink, Modal } from '../ui/common.tsx';
@@ -42,7 +43,10 @@ export function DepositCheck({ payer, step, close }: Props) {
       {data?.busy && <Busy step="A deposit is in progress in another tab" />}
       {!data && !error && <Busy step="Waiting for Stellar confirmation" />}
       {data?.receipt && <div class="note row" role="status">
-        <CircleCheck size={18} />Transaction confirmed in ledger #{data.receipt.ledger}
+        <CircleCheck size={18} />
+        <div>Transaction confirmed in ledger #{data.receipt.ledger}
+          <div>Network fee paid: {decimal(BigInt(data.receipt.fee))} XLM</div>
+        </div>
       </div>}
       <Alert text={data?.warning} />
       {step.stage === 'exchange' && data?.receipt ?

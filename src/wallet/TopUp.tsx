@@ -4,7 +4,7 @@ import { deposit } from '../browser/deposits.ts';
 import { amountOf, decimal, ensure } from '../core/values.ts';
 import { classic } from '../stellar/network.ts';
 import type { Payer, Receipt } from '../stellar/submit.ts';
-import { quote, type Quote } from '../stellar/topup.ts';
+import { depositFeeLimit, quote, type Quote } from '../stellar/topup.ts';
 import { readSigner, type Wallet } from '../stellar/wallet.ts';
 import { Alert, Busy, HashLink, Modal, short } from '../ui/common.tsx';
 import { AmountField } from '../ui/Fields.tsx';
@@ -44,6 +44,9 @@ export function TopUp({ wallet, payer, initial, close, refresh }: Props) {
       <div class="row note"><CheckCircle2 size={18} />{value} USDC deposited to {short(wallet.id)}</div>
       {receipts.exchange && <div class="between">Stellar exchange<HashLink id={receipts.exchange.hash} /></div>}
       <div class="between">Wallet deposit<HashLink id={receipts.deposit.hash} /></div>
+      <div class="between wrap small"><span>Network fees paid</span>
+        <strong>{decimal(BigInt(receipts.deposit.fee) + BigInt(receipts.exchange?.fee ?? 0))} XLM</strong>
+      </div>
       <button class="btn" onClick={close}>Done</button>
     </div> : <form onSubmit={e => { e.preventDefault(); proceed(); }}>
       {offer ? <div class="details">
@@ -58,8 +61,11 @@ export function TopUp({ wallet, payer, initial, close, refresh }: Props) {
             <div><span>New trustline reserve</span><strong>{decimal(offer.trustReserve)} XLM</strong></div>
             <p class="hint">Stellar holds this XLM in your classic account while the USDC trustline is open.</p>
           </>}
-          <p class="hint">Quote valid for 60 seconds. Includes up to 1% price movement. Network fees are separate.</p>
         </>}
+        <div><span>Network fee limit</span><strong>{decimal(depositFeeLimit(offer))} XLM</strong></div>
+        <p class="hint">{offer.buy > 0n
+          ? 'Quote valid for 60 seconds with up to 1% price movement. The separate fee limit covers both transactions.'
+          : 'Review valid for 60 seconds. This deposit uses your classic USDC balance without an exchange.'}</p>
       </div> : <>
         <p class="small">Use USDC already in your classic account first. Exchange Testnet XLM from Friendbot for the rest.</p>
         <fieldset disabled={job.busy}>

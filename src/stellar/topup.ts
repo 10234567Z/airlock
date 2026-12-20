@@ -2,7 +2,7 @@ import { Asset, Operation } from '@stellar/stellar-sdk';
 import { amountOf, decimal, ensure } from '../core/values.ts';
 import { classic, horizon, issuer, usdc } from './network.ts';
 import { accountXlm, baseReserve } from './reserves.ts';
-import { type Payer, type Progress, invoke, submit, transaction } from './submit.ts';
+import { type Payer, type Progress, inclusionFee, invoke, maxFee, submit, transaction } from './submit.ts';
 import { transfer } from './transfer.ts';
 
 export type Quote = {
@@ -29,6 +29,13 @@ export function exchangeLimit(price: bigint) {
   // Round the allowance down to whole stroops. Even one extra stroop
   // would exceed 1% for a quote below 0.00001 XLM.
   return price + price / 100n;
+}
+
+// Only the wallet deposit pays a Soroban fee. The optional purchase bids
+// for one classic operation, plus changeTrust on the first purchase.
+export function depositFeeLimit({ buy, trustReserve }: Pick<Quote, 'buy' | 'trustReserve'>) {
+  const operations = buy === 0n ? 0n : trustReserve > 0n ? 2n : 1n;
+  return maxFee + operations * BigInt(inclusionFee);
 }
 
 async function priceOf(buy: bigint) {
@@ -98,7 +105,9 @@ export async function topUp(
       sendAsset: Asset.native(), sendMax: decimal(maximum),
       destination: payer.id, destAsset: usdc, destAmount: decimal(buy), path: [],
     }));
-    exchange = await submit(payer, builder.build(), (hash, maxTime) => record({ stage: 'exchange', hash, maxTime }));
+    const tx = builder.build();
+    ensure(BigInt(tx.fee) + maxFee === depositFeeLimit(offer), 'The exchange fee changed. Review the deposit again.');
+    exchange = await submit(payer, tx, (hash, maxTime) => record({ stage: 'exchange', hash, maxTime }));
   }
   // A confirmed exchange advances the reviewed sequence exactly once.
   // Never adopt an intervening transaction's sequence from a later RPC read.
