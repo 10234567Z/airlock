@@ -16,6 +16,7 @@
     "test": "node --test tests/*.test.ts",
     "test:live": "node tests/live/run.mjs",
     "test:accounts": "node tests/live/accounts.mjs",
+    "test:receive": "node tests/live/receive.mjs",
     "test:hosted": "node tests/live/hosted.mjs",
     "test:site": "node tests/live/site.mjs",
     "verify": "node tests/verify.mjs",
