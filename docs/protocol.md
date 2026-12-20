@@ -42,9 +42,11 @@ through ledger 7,902,572.
 1,555,200 ledgers from inclusion, about 90 days at five seconds per ledger.
 The browser checks the read-only keys, duration, payer and maximum fee.
 Only the wallet instance and its existing USDC balance entry may be included.
-The classic account pays the fee after confirmation. No passkey signature
-is required. Airlock reads the lifetimes again because Stellar skips missing
-or archived entries even if the transaction succeeds.
+Before signing, Airlock rechecks the entries' lifetimes, the classic
+account sequence and the transaction deadline. The classic account pays
+the fee. No passkey signature is required. Airlock reads the lifetimes again
+because Stellar skips missing or archived entries even if the transaction
+succeeds.
 
 The [extension for the public relay example](https://horizon-testnet.stellar.org/transactions/5affa132c3e5c00b96f1c10c36732b9a6295c9f035eb6d014ca0abd0793a2e71)
 kept both records active through ledger 7,902,670. The wallet signer and
@@ -113,6 +115,9 @@ additional base reserve for this trustline separately from the maximum XLM
 price. Airlock requires 10 XLM beyond the price limit and reserves to
 cover fees and future transfers. It rechecks the account sequence, USDC
 balance, reserve and price deadline before submitting the purchase.
+The purchase uses the next sequence after the reviewed ledger read. The
+deposit uses the sequence immediately after that, or the first one when no
+purchase is needed. Neither step adopts an intervening transaction's sequence.
 
 In a public Testnet run, the tab closed after a
 [purchase of 0.0385121 USDC](https://horizon-testnet.stellar.org/transactions/cf1934363d4397e4e60fadb81f063ef7c463cfaaa4ba5bf88bb414d68f310cad).
@@ -123,11 +128,17 @@ it used the remaining 0.020111 USDC and
 The wallet then [paid its own classic account](https://horizon-testnet.stellar.org/transactions/b52b224a2dccf1ec2ffcd0efc2911a17672ce8de6d97a325fbb1713d7f5e7be0)
 the total 0.0476239 USDC with memo ID `18446744073709551615`.
 
-The tab holds a Web Lock for the classic account across both steps. A second
-tab can follow the exchange and deposit hashes but cannot clear an active
-record or queue a competing deposit. Closing the tab releases the lock.
-Before each submission the browser saves its hash and time bound. After an
-interruption, the wallet looks up that hash in RPC and falls back to Horizon.
+The tab holds a Web Lock for the classic account across both steps. Another
+tab can follow the hashes but cannot clear an active record, queue a second
+deposit or start a passkey approval. Closing the tab releases the lock.
+Wallet deployment, storage extensions, trustline creation, transfer setup
+and SEP-29 changes also take the lock for the account they use. A relay
+fee bump uses the transfer account's sequence, so settlement is independent
+of the sender's lock.
+
+Before submitting a purchase or deposit the browser saves its hash and
+time bound. After an interruption, the wallet looks up that hash in RPC
+and falls back to Horizon.
 It checks the returned envelope, result and fee bump inner hash when present.
 An absent record alone cannot establish failure. The wallet waits for a
 confirmation or a closed ledger past the deadline, then asks the user to
@@ -144,7 +155,16 @@ ledger header. Before setup it rechecks the reserve and compares the fee
 bid with the displayed maximum. At least 1 XLM must remain available to
 cover the separate funding transaction.
 
-For example, [ledger 6,347,863](https://horizon-testnet.stellar.org/ledgers/6347863)
+Airlock caps each contract deposit or passkey funding transaction at 1 XLM.
+The deposit review adds 0.0001 XLM to the fee limit for an exchange and
+another 0.0001 XLM if the same transaction opens the trustline. The fee
+limit is a ceiling. For example, the
+[purchase of 0.0856681 USDC](https://horizon-testnet.stellar.org/transactions/c76cdf7dd872beed9998edba4f07ff042ddaba8ecdc6dd43367390c453d25574)
+spent 0.0388052 XLM on the exchange and 0.00002 XLM in fees. The
+[wallet deposit](https://horizon-testnet.stellar.org/transactions/a4232b0bfb5fcfc35e58a725ecdce749926e577ab81a28ee914b51a11da2d224)
+cost 0.0683974 XLM, bringing total fees to 0.0684174 XLM.
+
+At [ledger 6,347,863](https://horizon-testnet.stellar.org/ledgers/6347863), Stellar
 had a base reserve of 0.5 XLM. The [14-operation setup](https://horizon-testnet.stellar.org/transactions/beaeccdcc10b3248ea7e0f8fce7e4e20f1640731f4bae869a60f607c342597fa)
 bid 0.0014 XLM and paid 0.00014 XLM. Its [sponsorships](https://horizon-testnet.stellar.org/transactions/beaeccdcc10b3248ea7e0f8fce7e4e20f1640731f4bae869a60f607c342597fa/effects?limit=100)
 held 6 XLM: two units for the account, one for the trustline and nine for

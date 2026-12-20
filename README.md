@@ -52,11 +52,12 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
    Testnet account and trustline. Enter a small amount such as `0.05`, generate
    a memo ID or enter text, then select **Create request → Open request in wallet**.
 2. Create a passkey. If the wallet needs more USDC, the request offers to
-   fill in the difference. Review the deposit amount, maximum XLM cost
-   and any reserve for a new USDC trustline.
+   fill in the difference. Review the deposit amount, maximum exchange cost,
+   network fee limit and any reserve for a new USDC trustline.
    Airlock uses USDC in the device's classic account first, then exchanges
    Friendbot XLM for the remainder on Stellar. The purchase and deposit are
-   separate transactions. Keep the tab open until both settle. If confirmation
+   separate transactions. Keep the tab open until both settle. Wait for the
+   deposit to finish before approving a transfer in another tab. If confirmation
    is interrupted, use **Check previous deposit**. If only the exchange
    settled, the USDC appears under your classic account. Select **Add USDC →
    Use available** to review a deposit using that balance.
@@ -68,7 +69,8 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
    to check its status. Choose **Use details again** only for an intentional
    repeat. Choose a delivery window and check the temporary XLM reserve and
    maximum setup fee. Select **Prepare transfer** to start the ledger
-   countdown. Review the locked instructions and approve with your passkey.
+   countdown. Review the locked instructions and funding fee limit. Approve
+   with your passkey on the device that prepared the transfer.
 4. Save the **transfer QR** or copy its code. This is different from the
    recipient's payment request. Anyone with the transfer code can see the
    details and submit the approved transactions.
@@ -97,6 +99,7 @@ use a service that sends refunds back to the payment's source.
 the classic account can spend. Preparing a transfer at a base reserve of
 0.5 XLM holds 6 XLM. Stellar releases some as it consumes signers and the
 rest when the transfer account closes. Network fees are spent separately.
+The deposit confirmation and transfer receipts show the actual fees paid.
 
 **Keeping a wallet active.** Stellar archives expired contract records.
 Open **Wallet details** to see how long the wallet and its current USDC
@@ -161,12 +164,15 @@ For browser tests, install Chromium with `npx playwright-core install chromium`
 or set `CHROME` to an existing executable. The local live test starts processes
 on ports 5273 and 5274. It recovers the wallet after erasing the test profile's
 app data and fee key, closes a tab after an exchange and deposits the retained
-USDC. It checks that two tabs and an interrupted confirmation produce only one
-deposit for the next purchase. It extends storage and verifies the fee, new
-expiry and unchanged wallet and balance records. Two tabs then try to prepare
-the same request. Both must open the same transfer with a single setup
-transaction. The test stops the wallet, checks that HTTP connections fail,
-then verifies the memo, destination balance, returns and released reserves.
+USDC. It extends storage and verifies the fee, new expiry and unchanged wallet
+and balance records. Two tabs then try to prepare the same request. Both must
+open the same transfer with a single setup transaction.
+
+During the next deposit, two more tabs check the pending transaction and
+try to approve a transfer. The test checks that the passkey stays idle until
+the interrupted deposit has been confirmed and reviewed. It then approves,
+stops the wallet, checks that HTTP connections fail and verifies the memo,
+balances, returns and released reserves.
 Chromium provides a virtual WebAuthn authenticator and camera. The camera
 input comes from the wallet's QR; funding, exchange quotes, transactions and
 ledger reads use public Testnet services. Physical passkeys and cameras have
@@ -174,12 +180,12 @@ not been tested. Screenshots stay in `test-results/`.
 
 Both payment tests publish the receiving account’s memo requirement and
 check it with the Stellar SDK. They compare the reviewed price limit with the
-exchange operation and actual XLM spent. They also check the fee bid, charge
-and additional reserve against the setup shown in the wallet.
-The hosted test reopens a paid
-request and verifies that the sender can inspect the original receipt without
-a second deposit. Append `--minimum` after the site URL in `test:hosted` to
-send the smallest possible amount, `0.0000001` USDC.
+exchange operation and actual XLM spent. They also check deposit and funding
+fees, the setup bid and the additional reserve against the wallet’s review.
+The hosted test reopens a paid request and verifies that the sender can
+inspect the original receipt without a second deposit. Append `--minimum`
+after the site URL in `test:hosted` to send the smallest possible amount,
+`0.0000001` USDC.
 
 To run the shutdown test across browsers, install Firefox with
 `npx playwright-core install firefox` and run `npm run test:live -- --firefox-relay`.
