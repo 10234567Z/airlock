@@ -39,17 +39,13 @@ export function TopUp({ wallet, payer, initial, close, refresh }: Props) {
     });
   }
 
-  return <Modal title={receipts ? 'USDC added' : 'Add USDC'} close={close} busy={job.busy}>
+  return <Modal title={receipts ? 'USDC added' : offer ? 'Review deposit' : 'Add USDC'} close={close} busy={job.busy}>
     {receipts ? <div class="stack">
       <div class="row note"><CheckCircle2 size={18} />{value} USDC deposited to {short(wallet.id)}</div>
       {receipts.exchange && <div class="between">Stellar exchange<HashLink id={receipts.exchange.hash} /></div>}
       <div class="between">Wallet deposit<HashLink id={receipts.deposit.hash} /></div>
       <button class="btn" onClick={close}>Done</button>
     </div> : <form onSubmit={e => { e.preventDefault(); proceed(); }}>
-      <p class="small">Use USDC already in your classic account first. Exchange Testnet XLM from Friendbot for the rest.</p>
-      <fieldset class="stack" disabled={job.busy || Boolean(offer)}>
-        <AmountField value={value} set={setValue} max={available} />
-      </fieldset>
       {offer ? <div class="details">
         <div><span>To passkey wallet</span><code>{wallet.id}</code></div>
         <div><span>Deposit amount</span><strong>{decimal(offer.amount)} USDC</strong></div>
@@ -64,11 +60,17 @@ export function TopUp({ wallet, payer, initial, close, refresh }: Props) {
           </>}
           <p class="hint">Quote valid for 60 seconds. Includes up to 1% price movement. Network fees are separate.</p>
         </>}
-      </div> : balance.data?.account && <div class="details">
-        <div><span>Classic balance</span><strong>{decimal(available ?? 0n)} USDC</strong></div>
-        <div><span>Testnet balance</span><strong>{decimal(balance.data.account.balance)} XLM</strong></div>
-      </div>}
-      <Alert text={job.error || balance.error} />
+      </div> : <>
+        <p class="small">Use USDC already in your classic account first. Exchange Testnet XLM from Friendbot for the rest.</p>
+        <fieldset disabled={job.busy}>
+          <AmountField value={value} set={setValue} max={available} />
+        </fieldset>
+        {balance.data?.account && <div class="details">
+          <div><span>Classic balance</span><strong>{decimal(available ?? 0n)} USDC</strong></div>
+          <div><span>Testnet balance</span><strong>{decimal(balance.data.account.balance)} XLM</strong></div>
+        </div>}
+      </>}
+      <Alert text={job.error || (offer ? undefined : balance.error)} />
       <button class="btn" disabled={job.busy}>
         {job.busy ? <Busy step={job.step} /> : <>{offer ? 'Confirm deposit' : 'Review deposit'}<ArrowRight size={17} /></>}
       </button>
