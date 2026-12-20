@@ -2,10 +2,12 @@
 
 ## When to use Airlock
 
-A passkey wallet sends USDC through the Stellar Asset Contract. Some receiving
-systems expect a classic `payment` with an ID or text memo to identify a
-deposit. A muxed address works when the receiver reads the ID from a contract
-event. Airlock serves the classic payment case.
+A passkey wallet sends USDC through the Stellar Asset Contract. Since
+[Protocol 25](https://developers.stellar.org/docs/learn/encyclopedia/transactions-specialized/pooled-accounts-muxed-accounts-memos#supported-operations),
+Stellar rejects a transaction that combines `InvokeHostFunction` and a
+transaction memo. A muxed address works when the receiver reads a numeric ID
+from a contract event. Airlock serves receivers that look for a classic
+`payment` with an ID or text memo, such as an invoice number with leading zeros.
 
 Before using a receiving service, confirm that it accepts funds from a
 temporary address. The account that sends the classic payment is **not** the

@@ -8,9 +8,12 @@ Send Circle USDC from a passkey wallet to a classic Stellar account with an
 exact memo. Save a QR code so another device can finish the transfer if the
 wallet goes offline.
 
-Airlock is for wallet users and integrations that need a classic `payment`
-operation with a text memo or numeric ID. The recipient sees a standard Stellar
-payment. The relay pays the network fee and cannot edit the payment.
+Some deposit services use [one Stellar account for many customers](https://developers.stellar.org/docs/learn/encyclopedia/transactions-specialized/pooled-accounts-muxed-accounts-memos).
+They look for a classic `payment` with a text memo or numeric ID to determine
+who to credit. Stellar rejects transaction memos on contract invocations.
+Airlock lets a smart wallet fund a temporary account whose only payment
+goes to the chosen recipient with the approved memo. The relay pays the
+network fee and cannot edit that payment.
 
 **Stellar Testnet only.** Use Testnet addresses and assets. They have no
 monetary value. Airlock does not connect to a commercial exchange or verify
