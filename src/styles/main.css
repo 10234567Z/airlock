@@ -1,0 +1,84 @@
+@font-face {
+  font-family: Inter;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Manrope;
+  src: url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  --paper: #f6f7f4;
+  --ink: #11241e;
+  --muted: #586962;
+  --line: #dde4de;
+  --tint: #eef3ef;
+  --pine: #103f35;
+  --green: #086c50;
+  --lime: #ccf874;
+  --shadow: 0 2px 4px #122d2104, 0 8px 30px #122d2105;
+  font: 15px/1.55 Inter, system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; min-width: 0; }
+body, h1, h2, h3, p, figure, dl, dd { margin: 0; }
+h1, h2, h3, .display { font-family: Manrope, Inter, sans-serif; font-weight: 780; line-height: 1.16; }
+h1 { font-size: clamp(29px, 4vw, 38px); letter-spacing: -.045em; }
+h2 { font-size: 22px; letter-spacing: -.035em; }
+h3 { font-size: 17px; letter-spacing: -.025em; }
+p { color: var(--muted); }
+small, .small { font-size: 13px; }
+strong { font-weight: 630; }
+.muted { color: var(--muted); }
+.eyebrow { font-weight: 680; font-size: 11px; letter-spacing: .115em; text-transform: uppercase; }
+code { font: .91em/1.5 ui-monospace, "SFMono-Regular", Consolas, monospace; overflow-wrap: anywhere; }
+a { text-decoration: none; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: none; padding: 0; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+svg { display: block; flex: none; stroke-width: 1.85; }
+:focus-visible { outline: 3px solid #08996e; outline-offset: 3px; }
+::selection { background: #daf6a9; color: var(--ink); }
+.row, .between, .btn, .icon-btn, .alert { display: flex; align-items: center; gap: 9px; }
+.between { justify-content: space-between; }
+.wrap { flex-wrap: wrap; }
+.stack, form { display: grid; gap: 20px; align-content: start; }
+.stack.tight { gap: 8px; }
+.stack.loose { gap: 28px; }
+.panel, dialog { padding: clamp(20px, 3vw, 32px); background: white; border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); }
+.btn, .icon-btn { justify-content: center; font-weight: 620; transition: background .15s, color .15s, border-color .15s; }
+.btn { padding: 13px 19px; min-height: 48px; border-radius: 12px; font-size: 14px; background: var(--pine); color: white; text-align: center; }
+.btn:hover:not(:disabled) { background: #165849; }
+.btn.bright { color: var(--ink); background: var(--lime); }
+.btn.bright:hover:not(:disabled) { background: #dafc9b; }
+.btn.secondary { border: 1px solid var(--line); color: var(--ink); background: white; }
+.btn.secondary:hover:not(:disabled), .icon-btn:hover { background: var(--tint); color: var(--green); }
+.btn.compact { min-height: 39px; padding: 9px 14px; font-size: 13px; border-radius: 10px; }
+.icon-btn { flex: none; min-width: 34px; min-height: 34px; border-radius: 9px; font-size: 12px; }
+.link { font-size: 13px; font-weight: 620; color: var(--green); gap: 5px; }
+.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.wide { width: 100%; }
+.alert { padding: 12px 14px; color: #913b1d; background: #fff5ec; border: 1px solid #f1d6c2; border-radius: 12px; font-size: 13px; overflow-wrap: anywhere; }
+.alert .link { flex: none; margin-left: auto; }
+.note { border-radius: 12px; font-size: 13px; line-height: 1.6; color: var(--pine); background: #edf6f0; padding: 14px 16px; }
+.identifier { background: var(--paper); padding: 7px 8px 7px 13px; border-radius: 10px; font-size: 14px; }
+.spin { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+dialog { margin: auto; width: min(470px, calc(100% - 28px)); color: inherit; box-shadow: 0 30px 100px #061c1633; }
+dialog::backdrop { background: #071f1861; backdrop-filter: blur(4px); }
+dialog > .between:first-child { margin-bottom: 22px; }
+body:has(dialog[open]) { overflow: hidden; }
+@media (max-width: 580px) {
+  .panel { padding: 19px; border-radius: 18px; }
+  .stack.loose { gap: 20px; }
+  .btn { padding-inline: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
