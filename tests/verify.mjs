@@ -31,7 +31,7 @@ for (const { code, outcome, settlement, failure, approvalOrigin } of records) {
   await assert.rejects(verifyApproval({ ...plan, cutoff: plan.cutoff + 1 }, fund), /window/);
   assert.ok(setup.ledger <= fund.ledger && fund.ledger <= result.ledger && result.ledger <= close.ledger);
   assert.equal(result.hash, settlement);
-  assert.deepEqual(await confirmation(settlement), {
+  assert.deepEqual((await confirmation(settlement)).receipt, {
     hash: settlement, fee: result.fee, ledger: result.ledger,
   });
   assert.notEqual(result.payer, plan.sponsor);

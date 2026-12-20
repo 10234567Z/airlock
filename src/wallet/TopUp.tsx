@@ -1,13 +1,15 @@
 import { ArrowRight, CheckCircle2 } from 'lucide-preact';
 import { useState } from 'preact/hooks';
+import { deposit, lastSubmission } from '../browser/deposits.ts';
 import { amountOf, decimal, ensure } from '../core/values.ts';
 import { classic } from '../stellar/network.ts';
 import type { Payer, Receipt } from '../stellar/submit.ts';
-import { quote, topUp, type Quote } from '../stellar/topup.ts';
+import { quote, type Quote } from '../stellar/topup.ts';
 import { readSigner, type Wallet } from '../stellar/wallet.ts';
 import { Alert, Busy, HashLink, Modal, short } from '../ui/common.tsx';
 import { AmountField } from '../ui/Fields.tsx';
 import { useLive, useTask } from '../ui/hooks.ts';
+import { DepositCheck } from './DepositCheck.tsx';
 
 type Props = { wallet: Wallet; payer: Payer; close: () => void; refresh: () => void };
 
@@ -15,6 +17,7 @@ export function TopUp({ wallet, payer, close, refresh }: Props) {
   const [value, setValue] = useState('');
   const [offer, setOffer] = useState<Quote>();
   const [receipts, setReceipts] = useState<{ deposit: Receipt; exchange?: Receipt }>();
+  const [previous, setPrevious] = useState(() => lastSubmission(payer));
   const job = useTask();
   const balance = useLive(() => classic(payer.id), payer.id);
   const available = balance.data?.line?.balance;
@@ -29,8 +32,9 @@ export function TopUp({ wallet, payer, close, refresh }: Props) {
       try {
         progress('Verifying the receiving wallet');
         ensure(await readSigner(wallet.id) === wallet.publicKey, 'Reconnect your wallet to continue.');
-        setReceipts(await topUp(payer, wallet.id, offer, progress));
+        setReceipts(await deposit(payer, wallet.id, offer, progress));
       } finally {
+        setPrevious(lastSubmission(payer));
         setOffer(undefined);
         balance.refresh();
         refresh();
@@ -38,6 +42,7 @@ export function TopUp({ wallet, payer, close, refresh }: Props) {
     });
   }
 
+  if (previous) return <DepositCheck payer={payer} step={previous} close={close} />;
   return <Modal title={receipts ? 'USDC added' : 'Add USDC'} close={close} busy={job.busy}>
     {receipts ? <div class="stack">
       <div class="row note"><CheckCircle2 size={18} />{value} USDC deposited to {short(wallet.id)}</div>
@@ -50,7 +55,7 @@ export function TopUp({ wallet, payer, close, refresh }: Props) {
         <AmountField value={value} set={setValue} max={available} />
       </fieldset>
       {offer ? <div class="details">
-        <div><span>To passkey wallet</span><code>{short(wallet.id)}</code></div>
+        <div><span>To passkey wallet</span><code>{wallet.id}</code></div>
         <div><span>From classic account</span><strong>{decimal(offer.amount - offer.buy)} USDC</strong></div>
         {offer.buy > 0n && <>
           <div><span>Buy on Stellar</span><strong>{decimal(offer.buy)} USDC</strong></div>

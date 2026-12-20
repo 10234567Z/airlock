@@ -1,5 +1,6 @@
 import { ChevronDown, Plus, RefreshCw } from 'lucide-preact';
 import { useState } from 'preact/hooks';
+import { lastSubmission } from '../browser/deposits.ts';
 import { decimal } from '../core/values.ts';
 import type { Payer } from '../stellar/submit.ts';
 import type { Wallet } from '../stellar/wallet.ts';
@@ -22,7 +23,9 @@ export function Balance({ wallet, payer, balance, error, refresh }: BalanceProps
     </div>
     {error ? <Alert text={error} retry={refresh} /> : balance === undefined ? <Busy step="Reading USDC balance" /> :
       <div class="row wrap"><strong class="display number" data-balance>{decimal(balance)}</strong><AssetLabel /></div>}
-    <button class="btn bright" onClick={() => setDeposit(true)}><Plus size={19} />Add USDC</button>
+    <button class="btn bright" onClick={() => setDeposit(true)}>
+      {lastSubmission(payer) ? 'Check previous deposit' : <><Plus size={19} />Add USDC</>}
+    </button>
     <details>
       <summary>Wallet addresses <ChevronDown size={16} /></summary>
       <div class="stack tight small">
@@ -32,6 +35,8 @@ export function Balance({ wallet, payer, balance, error, refresh }: BalanceProps
         <Address id={payer.id} label="fee account address" />
       </div>
     </details>
-    {deposit && <TopUp payer={payer} wallet={wallet} refresh={refresh} close={() => setDeposit(false)} />}
+    {deposit && <TopUp payer={payer} wallet={wallet} refresh={refresh} close={() => {
+      setDeposit(false); refresh();
+    }} />}
   </section>;
 }

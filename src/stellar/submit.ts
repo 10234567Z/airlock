@@ -45,7 +45,7 @@ export async function submit(payer: Payer, tx: Envelope, beforeSend?: BeforeSend
     }
   }
 
-  const confirmed = await confirmation(id, true);
+  const { receipt: confirmed } = await confirmation(id, true);
   if (!confirmed) {
     throw new Error(`Confirmation unavailable. Check Testnet before retrying: ${id}`);
   }

@@ -5,6 +5,8 @@ import { type Payer, type Progress, invoke, submit, transaction } from './submit
 import { transfer } from './transfer.ts';
 
 export type Quote = {
+  sequence: bigint;
+  balance: bigint;
   amount: bigint;
   buy: bigint;
   price: bigint;
@@ -54,25 +56,33 @@ export async function quote(payer: Payer, amount: bigint): Promise<Quote> {
   const reserve = BigInt(2 + account.numSubEntries + sponsored) * 5_000_000n;
   ensure(account.balance >= maximum + reserve + 100_000_000n,
     'Insufficient Testnet XLM for the quote and network reserves. Try a smaller amount.');
-  return { amount, buy, price, maximum, expires: Date.now() + 60_000 };
+  return { sequence: account.seqNum, balance, amount, buy, price, maximum, expires: Date.now() + 60_000 };
 }
 
-export async function topUp(payer: Payer, wallet: string, offer: Quote, progress: Progress) {
+export type DepositStep = { stage: 'exchange' | 'deposit'; hash: string; maxTime: number };
+
+export async function topUp(
+  payer: Payer, wallet: string, offer: Quote, progress: Progress, record: (step: DepositStep) => void,
+) {
   const { amount, buy, maximum, expires } = offer;
+  const { account, line } = await classic(payer.id);
+  ensure(account?.seqNum === offer.sequence && (line?.balance ?? 0n) === offer.balance,
+    'Your classic account changed. Check the balances and review a new quote.');
   ensure(Date.now() < expires, 'This quote expired. Get a new price.');
   let exchange;
   if (buy > 0n) {
     progress('Exchanging Testnet XLM for USDC');
     const builder = await transaction(payer);
-    if (!(await classic(payer.id)).line) builder.addOperation(Operation.changeTrust({ asset: usdc }));
+    if (!line) builder.addOperation(Operation.changeTrust({ asset: usdc }));
     builder.addOperation(Operation.pathPaymentStrictReceive({
       sendAsset: Asset.native(), sendMax: decimal(maximum),
       destination: payer.id, destAsset: usdc, destAmount: decimal(buy), path: [],
     }));
-    exchange = await submit(payer, builder.build());
+    exchange = await submit(payer, builder.build(), (hash, maxTime) => record({ stage: 'exchange', hash, maxTime }));
   }
   // If this second transaction fails, quote() uses the USDC already on the device.
   progress('Transferring USDC to your passkey wallet');
-  const deposit = await invoke(payer, transfer(payer.id, wallet, amount));
+  const deposit = await invoke(payer, transfer(payer.id, wallet, amount),
+    (hash, maxTime) => record({ stage: 'deposit', hash, maxTime }));
   return { exchange, deposit };
 }

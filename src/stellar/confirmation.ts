@@ -50,14 +50,14 @@ function receipt(id: string, envelope: string, result: xdr.TransactionResult, le
   return { hash: id, ledger, fee: String(result.feeCharged) };
 }
 
-export async function confirmation(id: string, poll = false) {
+export async function confirmation(id: string, poll = false): Promise<{ receipt?: Receipt; closedThrough?: number }> {
   ensure(/^[a-f0-9]{64}$/.test(id), 'Invalid Stellar transaction hash.');
   const lookup: Promise<rpc.Api.GetTransactionResponse> = poll
     ? server.pollTransaction(id, { attempts: 20, sleepStrategy: () => 1500 })
     : server.getTransaction(id);
   const found = await lookup.catch(() => undefined);
   if (found && found.status !== 'NOT_FOUND') {
-    return receipt(id, found.envelopeXdr.toXDR('base64'), found.resultXdr, found.ledger, found.status === 'SUCCESS');
+    return { receipt: receipt(id, found.envelopeXdr.toXDR('base64'), found.resultXdr, found.ledger, found.status === 'SUCCESS') };
   }
 
   // Horizon retains transactions beyond RPC's history window. A 404 can
@@ -65,7 +65,8 @@ export async function confirmation(id: string, poll = false) {
   const response = await fetch(`${horizon}/transactions/${id}`, {
     cache: 'no-store', signal: AbortSignal.timeout(10_000),
   }).catch(() => undefined);
-  if (!response?.ok) return;
+  if (!response?.ok) return { closedThrough: found ? Number(found.latestLedgerCloseTime) : undefined };
   const row = await response.json();
-  return receipt(id, row.envelope_xdr, xdr.TransactionResult.fromXDR(row.result_xdr, 'base64'), row.ledger, row.successful);
+  const result = xdr.TransactionResult.fromXDR(row.result_xdr, 'base64');
+  return { receipt: receipt(id, row.envelope_xdr, result, row.ledger, row.successful) };
 }
