@@ -1,9 +1,21 @@
-import { CircleCheck, FileCheck2 } from 'lucide-preact';
-import { decode } from '../core/code.ts';
-import { history, settlement } from '../protocol/history.ts';
+import { CircleCheck, FileCheck2, Fingerprint } from 'lucide-preact';
+import { decode, type Plan } from '../core/code.ts';
+import { verifyApproval } from '../protocol/approval.ts';
+import { history, settlement, type Event } from '../protocol/history.ts';
 import { Address, Alert, Busy, CopyButton, HashLink } from '../ui/common.tsx';
 import { useLive } from '../ui/hooks.ts';
 import { Instructions, Receipt } from '../ui/Receipt.tsx';
+
+function Approval({ plan, fund }: { plan: Plan; fund: Event }) {
+  const { data: origin, error, refresh } = useLive(() => verifyApproval(plan, fund), fund.hash);
+  if (error) return <Alert text={`Passkey check unavailable. ${error}`} retry={refresh} />;
+  if (!origin) return <Busy step="Checking the passkey signature" />;
+  return <div class="stack tight">
+    <strong class="row"><Fingerprint size={18} />Passkey signature verified</strong>
+    <p class="small">The current wallet signer matches the approval for this amount and transfer account.</p>
+    <span class="small">Signed origin: <code>{origin}</code></span>
+  </div>;
+}
 
 export function PublicReceipt({ code }: { code: string }) {
   const { data, error, refresh } = useLive(async () => {
@@ -17,7 +29,7 @@ export function PublicReceipt({ code }: { code: string }) {
     {error ? <Alert text={error} retry={refresh} /> : <Busy step="Verifying the transactions on Stellar Testnet" />}
   </div>;
 
-  const { plan, events, result, close } = data;
+  const { plan, events, fund, result, close } = data;
   const paid = result.kind === 'payment';
   return <div class="stack transfer">
     <div class="between wrap">
@@ -39,6 +51,7 @@ export function PublicReceipt({ code }: { code: string }) {
             <strong>{paid ? 'Payment' : 'Return'} transaction</strong>
             <HashLink id={result.hash} />
           </div>
+          <Approval plan={plan} fund={fund} />
           <div class="stack tight">
             <span class="label">Settlement fee payer</span>
             <Address id={result.payer} label="fee payer" />
@@ -50,6 +63,6 @@ export function PublicReceipt({ code }: { code: string }) {
         <Receipt events={events} hashes={{}} />
       </div>
     </div>
-    <p class="small">Read-only receipt from Stellar Horizon. It confirms the on-chain result only. Testnet history can expire.</p>
+    <p class="small">Read-only receipt from Stellar Horizon and RPC. It confirms the on-chain result only. Testnet history can expire.</p>
   </div>;
 }

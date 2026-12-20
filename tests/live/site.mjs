@@ -44,6 +44,8 @@ try {
     await receipts.goto(`${relay.href}#receipt/${item.code}`);
     await heading(receipts, item.outcome === 'delivered' ? 'Payment delivered' : 'USDC returned');
     await receipts.locator(`a[href$="${item.settlement}"]`).first().waitFor();
+    await receipts.getByText('Passkey signature verified', { exact: true }).waitFor();
+    await receipts.getByText(item.approvalOrigin, { exact: true }).waitFor();
     assert.equal(await receipts.evaluate(() => localStorage.length), 0);
     assert.deepEqual(await receipts.evaluate(() => indexedDB.databases()), []);
   }

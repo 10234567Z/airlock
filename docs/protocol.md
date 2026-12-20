@@ -82,6 +82,21 @@ the next return, so a failed close cannot skip it. Each successful close
 releases the remaining sponsorship. The initial reserve is twelve base
 reserve units: two for the account, one for the trustline and nine for signers.
 
+## Read-only receipts
+
+Opening a receipt requires no key or browser storage. The relay reads the
+transfer account's transactions from Horizon, checks their envelope hashes,
+fees and results, and reconstructs the setup and settlement. It checks the
+inner transaction hash for a fee bump. The code supplies the terms only.
+
+The passkey check separately reads the wallet's current Wasm hash,
+administrator and signer from RPC. It rebuilds the Testnet authorization
+challenge from the funding call and verifies the WebAuthn signature, origin,
+relying party, user presence and verification flags. The signed origin
+identifies the site reported in the assertion. It does not attest to a
+physical device or identify the user. A signer change or archived wallet
+can prevent this check even when the payment remains in Horizon.
+
 ## Limits
 
 - A return requires an available fee payer and the transfer instructions.
