@@ -66,7 +66,8 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
    Requests are unsigned. Verify the address, amount and memo type with the
    recipient. Select **Edit details** to change an import. If the same wallet
    has a transfer with these details in this browser, **Open saved transfer**
-   to check its status. Choose **Use details again** only for an intentional
+   to check its status. If you see **Check funding**, open that transfer
+   before sending again. Choose **Use details again** only for an intentional
    repeat. Choose a delivery window and check the temporary XLM reserve and
    maximum setup fee. Select **Prepare transfer** to start the ledger
    countdown. Review the locked instructions and funding fee limit.

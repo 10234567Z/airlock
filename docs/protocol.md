@@ -105,8 +105,11 @@ for transfers from this wallet with the same recipient, amount, memo type and
 exact memo value. If there is a match, it checks the latest transfer on Stellar
 and offers a link to it before suggesting a deposit or preparing a new account.
 Preparation takes the same fee-account lock as deposits and checks the journal
-again. **Use details again** applies only to the current draft. Other devices,
-different browser profiles and cleared site data are outside this check.
+again. **Use details again** applies only to the current draft. A newly
+signed funding transaction in another tab cancels that choice. While the
+latest matching transfer has a signed attempt and an empty account awaiting
+funding, open that transfer to check its status. Other devices, different
+browser profiles and cleared site data are outside this check.
 
 ## Adding USDC
 
