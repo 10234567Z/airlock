@@ -15,6 +15,7 @@
     "check": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "test:live": "node tests/live/run.mjs",
+    "verify": "node tests/verify.mjs",
     "lock": "node scripts/format-lock.mjs"
   },
   "dependencies": {
