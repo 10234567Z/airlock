@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { click, heading, launch, screenshot } from './devices.mjs';
+
+// Point this at the root of a built site. All network checks are read-only.
+assert.ok(process.argv[2], 'Pass the site URL, including its final slash.');
+const site = new URL(process.argv[2]);
+assert.ok(site.pathname.endsWith('/') && (site.protocol === 'https:' || site.hostname === 'localhost'));
+const relay = new URL('relay/', site);
+const examples = JSON.parse(await readFile(new URL('../../docs/receipts.json', import.meta.url)));
+const browser = await launch();
+const errors = [];
+function observe(context) {
+  context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
+  context.on('request', request => {
+    const url = new URL(request.url());
+    if (url.origin === site.origin && request.method() !== 'GET') errors.push(request.url());
+    if (url.hostname === 'friendbot.stellar.org') errors.push('Unrequested activation');
+    if (request.method() === 'POST' && request.postDataJSON().method === 'sendTransaction') {
+      errors.push('Unrequested transaction');
+    }
+  });
+  context.on('response', response => {
+    if (response.url().startsWith(site.href) && response.status() >= 400) errors.push(response.url());
+  });
+}
+
+try {
+  const context = await browser.newContext();
+  observe(context);
+  const wallet = await context.newPage();
+  await wallet.goto(site.href);
+  await wallet.getByRole('button', { name: 'Create passkey wallet' }).waitFor();
+  await wallet.locator('.network.online').waitFor();
+  await screenshot(wallet, 'site-wallet');
+  await screenshot(wallet, 'site-mobile', 375, 812);
+  const link = await wallet.getByRole('link', { name: 'View a Testnet payment receipt' }).evaluate(a => a.href);
+  assert.equal(link, `${relay.href}#receipt/${examples[0].code}`);
+
+  const reader = await browser.newContext();
+  observe(reader);
+  const receipts = await reader.newPage();
+  for (const item of examples) {
+    await receipts.goto(`${relay.href}#receipt/${item.code}`);
+    await heading(receipts, item.outcome === 'delivered' ? 'Payment delivered' : 'USDC returned');
+    await receipts.locator(`a[href$="${item.settlement}"]`).first().waitFor();
+    assert.equal(await receipts.evaluate(() => localStorage.length), 0);
+    assert.deepEqual(await receipts.evaluate(() => indexedDB.databases()), []);
+  }
+  await receipts.goto(link.replace(':I:', ':T:'));
+  await receipts.getByRole('alert').filter({ hasText: 'Could not verify' }).waitFor();
+  console.log('Verified three public receipts without creating a fee key. Rejected a changed memo type.');
+
+  const courier = await context.newPage();
+  await courier.goto(relay.href);
+  await heading(courier, 'Transfer relay');
+  await courier.locator('.network.online').waitFor();
+  await screenshot(courier, 'site-relay');
+  await courier.getByLabel('Transfer code').fill(examples[0].code);
+  await click(courier, 'Verify transfer');
+  await heading(courier, 'Delivered');
+  await courier.reload();
+  await heading(courier, 'Delivered');
+  await courier.goto(`${relay.href}#transfer/missing`);
+  await heading(courier, 'Airlock could not open this view');
+  await click(courier, 'Return home');
+  await heading(courier, 'Transfer relay');
+  await courier.goto(`${relay.href}licenses.html`);
+  await courier.getByText(/@stellar\/stellar-sdk .*Apache/).click();
+  await courier.locator('details[open] pre').filter({ hasText: 'Apache License' }).waitFor();
+  assert.deepEqual(errors, []);
+  console.log('Wallet, relay, saved transfer, error recovery and license pages verified:', site.href);
+} finally {
+  await browser.close();
+}
