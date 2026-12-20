@@ -78,7 +78,8 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
 5. Select **Deliver payment** in either app. To use the independent relay,
    stop the wallet process, open the relay, then scan, upload or paste the
    code. **Receive** checks for a new deposit matching the address, amount,
-   asset and typed memo and hides the request QR after a match. Any sender can pay.
+   asset and typed memo. It shows the ledger and operation number for a match
+   and hides the request QR. Any sender can pay.
 6. If the payment remains undelivered at the cutoff ledger, choose **Return
    to wallet**. Returns require submission. After settlement, select
    **Release reserve** to close the empty transfer account. **Copy receipt
@@ -174,6 +175,7 @@ reproduce the server shutdown and loss of the funding response.
 | `npm run test:site -- https://10234567z.github.io/airlock/` | Verify the hosted apps and receipts without submitting transactions. |
 | `npm run test:hosted -- https://10234567z.github.io/airlock/` | Create disposable Testnet accounts and make a new payment through the public HTTPS apps. |
 | `npm run test:accounts -- https://10234567z.github.io/airlock/` | Check wallet setup, trustlines, storage and SEP-29 changes across tabs using disposable Testnet accounts. |
+| `npm run test:receive -- https://10234567z.github.io/airlock/` | Send two classic payments one stroop apart in a single Testnet transaction and check which operation fulfills a request. |
 
 For browser tests, install Chromium with `npx playwright-core install chromium`
 or set `CHROME` to an existing executable. The local live test starts processes
@@ -193,7 +195,7 @@ input comes from the wallet's QR; funding, exchange quotes, transactions and
 ledger reads use public Testnet services. Physical passkeys and cameras have
 not been tested. Screenshots stay in `test-results/`.
 
-Both payment tests publish the receiving account’s memo requirement and
+The local and hosted wallet tests publish the receiving account’s memo requirement and
 check it with the Stellar SDK. They compare the reviewed price limit with the
 exchange operation and actual XLM spent. They also check deposit and funding
 fees, the setup bid and the additional reserve against the wallet’s review.

@@ -91,6 +91,15 @@ with the exact destination, amount, asset, memo type and value. Any sender
 can fulfill the request. Previously shared copies remain usable; recipients
 should allocate a distinct memo to each request.
 
+Several payments can share a transaction hash and memo. Airlock uses the
+[Horizon operation ID](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0035.md)
+to locate the individual payment. It recomputes the Testnet transaction hash
+from the envelope and checks that operation, its result, and the encoded memo.
+If the evidence disagrees, the request stays hidden until it can be checked.
+For example, this [three-operation transaction](https://horizon-testnet.stellar.org/transactions/ef2f8fce31473867cd5fa9586642a7c4bccad8e16c826f67125d15560ba4c4bf/operations)
+exchanged XLM for USDC and then paid the same recipient twice. Operation 2
+sent 0.0201158 USDC. Only operation 3 matched the 0.0201157 USDC request.
+
 Opening a saved request can start another payment. The sending browser looks
 for transfers from this wallet with the same recipient, amount, memo type and
 exact memo value. If there is a match, it checks the latest transfer on Stellar
