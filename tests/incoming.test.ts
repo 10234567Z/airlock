@@ -90,6 +90,7 @@ test('a successful summary cannot override a failed, incomplete or mismatched XD
     xdr.TransactionResultResult.txFailed([ok, failed]),
     xdr.TransactionResultResult.txSuccess([ok]),
     xdr.TransactionResultResult.txSuccess([ok, ok, ok]),
+    xdr.TransactionResultResult.txSuccess([failed, ok]),
     xdr.TransactionResultResult.txSuccess([ok, failed]),
   ]) {
     const status = new xdr.TransactionResult({ feeCharged: 200n, result, ext: xdr.TransactionResultExt.v0() });
