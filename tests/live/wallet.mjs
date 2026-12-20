@@ -5,15 +5,15 @@ import { parseRequest, requestCode } from '../../src/core/request.ts';
 import { classic, horizon, issuer, walletBalance } from '../../src/stellar/network.ts';
 import { click, heading, output, screenshot } from './devices.mjs';
 
-async function quotedXlm(modal, label) {
+export async function quotedXlm(modal, label) {
   const cost = await modal.getByText(label, { exact: true }).locator('..').locator('strong').innerText();
   assert.match(cost, / XLM$/);
   return amountOf(cost.slice(0, -4));
 }
 
-// A fresh fee account buys the full deposit. Compare the displayed maximum
-// with both the signed operation and the XLM actually spent on Stellar.
-async function checkExchange(url, total, maximum) {
+// Compare the displayed maximum with both the signed operation and the
+// XLM actually spent. Existing classic USDC must reduce the purchase.
+export async function checkExchange(url, total, maximum) {
   assert.ok(url.startsWith(`${horizon}/transactions/`));
   const response = await fetch(`${url}/operations`, { signal: AbortSignal.timeout(15_000) });
   assert.equal(response.status, 200);

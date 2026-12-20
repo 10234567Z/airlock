@@ -6,6 +6,7 @@ import { classic, walletBalance } from '../../src/stellar/network.ts';
 import { inbox } from '../../src/stellar/incoming.ts';
 import { cameraFile, device, launch, output, screenshot, service } from './devices.mjs';
 import { interruptedDeposit } from './interruption.mjs';
+import { retainedBalance } from './retained.mjs';
 import { checkStorage } from './storage.mjs';
 import { checkRequest, createWallet, prepare, prepareDraft, request } from './wallet.mjs';
 import { fillLine, releaseEmpty, restrictedReceiver, settle, sponsored, submitEmpty } from './checks.mjs';
@@ -41,7 +42,8 @@ try {
   const [id, { payment, filename, url }, limited] = await Promise.all([
     createWallet(sender, amount + failed), request(receiver, amount), restrictedReceiver(),
   ]);
-  await interruptedDeposit(sender, id, expired);
+  const { remaining, retained } = await retainedBalance(sender, id, expired);
+  await interruptedDeposit(sender, id, remaining, retained);
   await checkStorage(sender, id);
   // The HTTPS receiver links to its own wallet. Only carry the unsigned
   // request fragment to the local wallet whose gateway we can stop.
