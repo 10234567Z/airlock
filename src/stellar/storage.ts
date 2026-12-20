@@ -1,6 +1,6 @@
 import { Operation, SorobanDataBuilder, scValToNative, type Transaction, type xdr } from '@stellar/stellar-sdk';
 import { ensure } from '../core/values.ts';
-import { balanceKey, instanceKey, network, server, trustKey } from './network.ts';
+import { accountKey, balanceKey, instanceKey, network, server, trustKey } from './network.ts';
 import { maxFee, type Payer, type Receipt, submit, transaction } from './submit.ts';
 import { type Wallet, walletSigner } from './wallet.ts';
 
@@ -14,12 +14,15 @@ export async function walletStatus(wallet: Wallet, feeAccount?: string) {
   const instance = instanceKey(wallet.id);
   const funds = balanceKey(wallet.id);
   const trust = feeAccount ? trustKey(feeAccount) : undefined;
-  const keys = trust ? [instance, funds, trust] : [instance, funds];
+  const payer = feeAccount ? accountKey(feeAccount) : undefined;
+  const keys = trust && payer ? [instance, funds, trust, payer] : [instance, funds];
   const { entries, latestLedger: ledger } = await server.getLedgerEntries(...keys);
   const entry = (key: xdr.LedgerKey) => entries.find(e => e.key.toXDR('hex') === key.toXDR('hex'));
   const contract = entry(instance);
   const asset = entry(funds);
   const line = trust && entry(trust)?.val;
+  const source = payer && entry(payer)?.val;
+  ensure(!source || source.type === 'account', 'Could not verify the fee account.');
   ensure(!line || line.type === 'trustline', 'Could not verify the classic USDC balance.');
   const classicBalance = trust ? line?.trustLine.balance ?? 0n : undefined;
   ensure(contract?.liveUntilLedgerSeq && contract.liveUntilLedgerSeq >= ledger,
@@ -38,7 +41,7 @@ export async function walletStatus(wallet: Wallet, feeAccount?: string) {
   const balanceUntil = asset?.liveUntilLedgerSeq;
   const until = Math.min(instanceUntil, balanceUntil ?? instanceUntil);
   return {
-    balance, classicBalance, instanceUntil, balanceUntil, until, ledger,
+    balance, classicBalance, payerAccount: source?.account, instanceUntil, balanceUntil, until, ledger,
     days: Math.ceil((until - ledger) / day), canExtend: until - ledger < duration - day,
   };
 }

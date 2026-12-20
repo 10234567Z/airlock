@@ -3,6 +3,7 @@ import { devicePayer } from '../browser/device.ts';
 import { disconnect, remember, walletRecord, watchWallet } from '../browser/journal.ts';
 import { signChallenge } from '../browser/passkey.ts';
 import { fund } from '../protocol/fund.ts';
+import { baseReserve } from '../stellar/reserves.ts';
 import { walletStatus } from '../stellar/storage.ts';
 import type { Payer } from '../stellar/submit.ts';
 import type { Wallet } from '../stellar/wallet.ts';
@@ -19,17 +20,18 @@ import { NewTransfer } from './NewTransfer.tsx';
 
 function Dashboard({ wallet, payer, request }: { wallet: Wallet; payer: Payer; request?: string }) {
   const { data, error, refresh } = useLive(() => walletStatus(wallet, payer.id), `${wallet.id}:${payer.id}`, 12_000);
+  const reserve = useLive(baseReserve, 'reserve', 60_000);
   // Both the balance card and an underfunded request open the same review.
   const [deposit, setDeposit] = useState<string>();
   return <div class="stack loose">
     <h1>Passkey wallet</h1>
     <div class="columns wallet-dashboard">
       <div class="stack">
-        <Balance wallet={wallet} payer={payer} status={data} error={error} refresh={refresh}
+        <Balance wallet={wallet} payer={payer} status={data} reserve={reserve} error={error} refresh={refresh}
           deposit={deposit} setDeposit={setDeposit} />
         <Activity wallet={wallet.id} compact />
       </div>
-      <NewTransfer request={request} wallet={wallet} payer={payer} status={data} setDeposit={setDeposit} />
+      <NewTransfer request={request} wallet={wallet} payer={payer} status={data} reserve={reserve} setDeposit={setDeposit} />
     </div>
   </div>;
 }
