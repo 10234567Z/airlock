@@ -1,0 +1,50 @@
+fieldset { margin: 0; padding: 0; border: none; }
+textarea#recipient { min-height: 0; font-size: 14px; }
+.columns { display: grid; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr); gap: 24px; }
+.number { font-size: clamp(24px, 3vw, 37px); font-weight: 750; letter-spacing: -.045em; overflow-wrap: anywhere; }
+.balance {
+  position: relative;
+  border-radius: 22px;
+  padding: 24px 30px 22px;
+  color: white;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(123deg, #123c33, #115342);
+}
+.balance::after {
+  content: "";
+  position: absolute;
+  inset: -150px -240px 0 43%;
+  transform: rotate(-24deg) scaleY(1.25);
+  background: repeating-radial-gradient(ellipse, transparent 0 13px, #c5ffae20 13.5px 14px);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 36%);
+  z-index: -1;
+}
+.balance > .between { color: #d6e7e0; }
+.balance .number { font-size: clamp(34px, 4.7vw, 50px); }
+.balance .asset { color: #dcebe5; }
+.balance .asset svg { color: #b3dfd0; }
+.balance > .btn { justify-self: start; }
+.balance > details { padding-top: 17px; border-top: 1px solid #ffffff26; }
+.balance > details summary { display: flex; color: #daeae3; align-items: center; justify-content: space-between; }
+.balance > details[open] summary svg { transform: rotate(180deg); }
+.balance .identifier { color: var(--ink); }
+.balance dialog { color: var(--ink); }
+.details { display: grid; gap: 11px; font-size: 14px; }
+.details > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 20px; }
+.details > div > span:first-child { color: var(--muted); }
+.details strong, .record { overflow-wrap: anywhere; }
+.record + .record { border-top: 1px solid var(--line); padding-top: 15px; }
+.record .link { flex: none; }
+@media (max-width: 850px) {
+  .columns { gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+  .balance { padding: 20px; }
+}
+@media (max-width: 760px) {
+  .columns { grid-template-columns: 1fr; }
+  .balance.stack { gap: 12px; border-radius: 18px; }
+  .balance > .btn { width: 100%; min-height: 42px; padding: 9px; }
+  .balance > details { padding-top: 13px; }
+  .wallet-dashboard > div:first-child { display: contents; }
+  .wallet-dashboard .recent { order: 3; }
+}

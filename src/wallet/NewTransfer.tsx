@@ -1,0 +1,91 @@
+import { ArrowRight, Clock3, ScanQrCode, Send } from 'lucide-preact';
+import { useState } from 'preact/hooks';
+import { remember } from '../browser/journal.ts';
+import { parseRequest } from '../core/request.ts';
+import { amountOf, checkAccount, decimal, ensure, stellarMemo, type DepositMemo } from '../core/values.ts';
+import { seal } from '../protocol/lock.ts';
+import { Alert, Busy } from '../ui/common.tsx';
+import { AmountField, MemoField } from '../ui/Fields.tsx';
+import { useTask } from '../ui/hooks.ts';
+import { Scan } from '../ui/QR.tsx';
+import type { BalanceProps } from './Balance.tsx';
+
+export function NewTransfer({ wallet, payer, balance }: Pick<BalanceProps, 'wallet' | 'payer' | 'balance'>) {
+  const [recipient, setRecipient] = useState('');
+  const [value, setValue] = useState('');
+  const [memo, setMemo] = useState<DepositMemo>({ type: 'id', value: '' });
+  const [ledgers, setLedgers] = useState(60);
+  const [scan, setScan] = useState(false);
+  const job = useTask();
+
+  function load(text: string) {
+    if (text.startsWith('G')) {
+      checkAccount(text);
+      setRecipient(text);
+      setMemo({ type: 'id', value: '' });
+    } else {
+      const request = parseRequest(text);
+      setValue(decimal(request.amount));
+      setRecipient(request.recipient);
+      setMemo(request.memo);
+    }
+    setScan(false);
+    job.clear();
+  }
+
+  function prepare() {
+    void job.run(async progress => {
+      const amount = amountOf(value);
+      checkAccount(recipient);
+      stellarMemo(memo);
+      ensure(balance !== undefined && balance >= amount, 'Add USDC or reduce the amount to fit your balance.');
+      const { plan } = await seal(payer, wallet, { amount, recipient, memo }, ledgers, progress,
+        (p, setup) => remember(p, { setup }));
+      location.hash = `transfer/${plan.transit}`;
+    });
+  }
+
+  return <section class="panel stack">
+    <div class="between">
+      <h2 class="row"><Send size={20} />New transfer</h2>
+      <button class="link row" disabled={job.busy} aria-expanded={scan} onClick={() => setScan(!scan)}>
+        <ScanQrCode size={17} />{scan ? 'Hide scanner' : 'Scan request'}
+      </button>
+    </div>
+    {scan && <Scan onCode={load} />}
+    <form onSubmit={e => { e.preventDefault(); prepare(); }}>
+      <fieldset class="stack" disabled={job.busy}>
+        <AmountField value={value} set={setValue} max={balance} />
+        <div class="field">
+          <label for="recipient">Recipient address</label>
+          <textarea id="recipient" class="mono" rows={2} name="destination" required spellcheck={false}
+            autoComplete="off" autoCapitalize="off" value={recipient}
+            onInput={e => setRecipient(e.currentTarget.value.trim())}
+            onPaste={e => {
+              const pasted = e.clipboardData?.getData('text').trim();
+              if (!pasted?.startsWith('web+stellar:')) return;
+              e.preventDefault();
+              void job.run(async () => load(pasted));
+            }} />
+          <span class="hint">Paste a classic G address or a Testnet USDC payment request.</span>
+        </div>
+        <MemoField memo={memo} set={setMemo} />
+        <div class="field">
+          <label for="window" class="row"><Clock3 size={15} />Delivery window</label>
+          <select id="window" name="window" value={ledgers} onChange={e => setLedgers(Number(e.currentTarget.value))}>
+            {[12, 24, 60, 120, 720].map(n => <option key={n} value={n}>
+              {n} ledgers · about {n / 12} {n === 12 ? 'minute' : 'minutes'}
+            </option>)}
+          </select>
+          <span class="hint">Starts at preparation. After expiry, submit a return to recover undelivered funds.</span>
+        </div>
+      </fieldset>
+      <Alert text={job.error} />
+      <button class="btn" disabled={job.busy || !balance}>
+        {job.busy ? <Busy step={job.step} /> : <>Prepare transfer<ArrowRight size={17} /></>}
+      </button>
+      <p class="hint">{balance === 0n ? 'Add USDC to prepare a transfer.' :
+        'Preparation reserves Testnet XLM. Your USDC stays in your wallet until passkey approval.'}</p>
+    </form>
+  </section>;
+}
