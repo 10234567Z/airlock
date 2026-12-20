@@ -1,6 +1,6 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { devicePayer } from '../browser/device.ts';
-import { disconnect, remember, walletRecord } from '../browser/journal.ts';
+import { disconnect, remember, walletRecord, watchWallet } from '../browser/journal.ts';
 import { signChallenge } from '../browser/passkey.ts';
 import { fund } from '../protocol/fund.ts';
 import { walletBalance } from '../stellar/network.ts';
@@ -39,10 +39,14 @@ function App() {
   const request = route.startsWith('pay/') ? route.slice(4) : undefined;
   const [wallet, setWallet] = useState(walletRecord);
   const { data: payer, error, refresh } = useLive(() => devicePayer('wallet'), 'wallet');
-  function leave() {
-    disconnect();
+  function closeWallet() {
     setWallet(undefined);
     location.hash = '';
+  }
+  useEffect(() => wallet && watchWallet(wallet, closeWallet), [wallet]);
+  function leave() {
+    disconnect();
+    closeWallet();
   }
   return <Shell route={route} disconnect={wallet ? leave : undefined}>
     {!wallet ? <Connect connected={setWallet} payer={payer} error={error} request={request} retry={refresh} /> :

@@ -10,6 +10,7 @@ declare const AIRLOCK_RELAY: boolean;
 const prefix = typeof AIRLOCK_RELAY !== 'undefined' && AIRLOCK_RELAY
   ? 'airlock:relay:testnet:' : 'airlock:testnet:';
 const transferKey = `${prefix}transfer:`;
+const walletKey = `${prefix}wallet`;
 
 export class StorageError extends Error {
   constructor() {
@@ -50,8 +51,21 @@ function credential(item: Pick<Wallet, 'credentialId' | 'publicKey'>) {
 }
 
 export function walletRecord() {
-  const wallet = read<Wallet>(`${prefix}wallet`);
+  const wallet = read<Wallet>(walletKey);
   if (wallet && credential(wallet) && typeof wallet.id === 'string' && StrKey.isValidContract(wallet.id)) return wallet;
+}
+
+// Disconnect stale tabs instead of switching the destination of an open
+// deposit or keeping a previous user's wallet visible.
+export function watchWallet(wallet: Wallet, leave: () => void) {
+  const sync = (event: StorageEvent) => {
+    if (event.key !== null && event.key !== walletKey) return;
+    const current = walletRecord();
+    if (!current || current.id !== wallet.id || current.publicKey !== wallet.publicKey ||
+        current.credentialId !== wallet.credentialId) leave();
+  };
+  window.addEventListener('storage', sync);
+  return () => window.removeEventListener('storage', sync);
 }
 
 export function pending() {
@@ -63,8 +77,8 @@ export function pending() {
 
 export const saveRegistration = (r: Registration) => write(`${prefix}registration`, r);
 export const clearRegistration = () => storage().removeItem(`${prefix}registration`);
-export const saveWallet = (wallet: Wallet) => write(`${prefix}wallet`, wallet);
-export const disconnect = () => storage().removeItem(`${prefix}wallet`);
+export const saveWallet = (wallet: Wallet) => write(walletKey, wallet);
+export const disconnect = () => storage().removeItem(walletKey);
 
 export type ActiveRequest = { uri: string; afterLedger: number };
 

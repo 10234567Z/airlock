@@ -68,7 +68,7 @@ export function Shell({ route, relay, disconnect, children }: Props) {
     </Modal>}
     {leaving && <Modal title="Disconnect wallet?" close={() => setLeaving(false)}>
       <div class="stack">
-        <p>Use your passkey to reconnect on this site. This device keeps its Testnet fee account and transfer codes.</p>
+        <p>This disconnects the wallet in other tabs on this site. Use your passkey to reconnect. This browser keeps its Testnet fee account and transfer codes.</p>
         <button class="btn" onClick={() => { setLeaving(false); disconnect?.(); }}>Disconnect</button>
       </div>
     </Modal>}

@@ -17,8 +17,17 @@ export async function createWallet(page, total) {
   const deployer = await page.locator('.balance .identifier code').last().innerText();
   assert.equal(await walletBalance(id), 0n);
   console.log('Passkey wallet', id);
+  const secondTab = await page.context().newPage();
+  await secondTab.goto(page.url());
+  await heading(secondTab, 'Passkey wallet');
+  await click(secondTab, 'Add USDC');
+  await secondTab.getByRole('dialog').waitFor();
   await click(page, 'Disconnect wallet');
   await click(page, 'Disconnect');
+  await secondTab.getByRole('button', { name: 'Use existing passkey' }).waitFor();
+  assert.equal(await secondTab.getByRole('dialog').count(), 0);
+  assert.equal(await secondTab.locator('[data-balance]').count(), 0);
+  await secondTab.close();
   // Keep the authenticator but remove this test profile's app records and fee
   // key. Recovery must locate the contract without help from the old device.
   await page.evaluate(async () => {
