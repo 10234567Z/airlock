@@ -2,7 +2,7 @@ import { TransactionBuilder, xdr, type Transaction } from '@stellar/stellar-sdk'
 import type { Plan } from '../core/code.ts';
 import { ensure, hex } from '../core/values.ts';
 import { checkResult, resultCode, type Receipt } from '../stellar/confirmation.ts';
-import { horizon, network } from '../stellar/network.ts';
+import { beforeLedger, horizon, network } from '../stellar/network.ts';
 import { transfer } from '../stellar/transfer.ts';
 import { instructions, setupWidth } from './instructions.ts';
 import { setup } from './lock.ts';
@@ -48,7 +48,10 @@ function senderOperation(p: Plan, tx: Transaction): Pick<Event, 'kind' | 'author
 }
 
 export async function history(p: Plan): Promise<Event[]> {
-  const url = `${horizon}/accounts/${p.transit}/transactions?order=desc&include_failed=true&limit=30`;
+  // Read from creation so later activity cannot push a closed transfer out
+  // of a recent-history window. Stop at the first matching successful merge.
+  const query = `cursor=${beforeLedger(p.born)}&order=asc&include_failed=true&limit=100`;
+  const url = `${horizon}/accounts/${p.transit}/transactions?${query}`;
   const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(12_000) });
   if (response.status === 404) return [];
   ensure(response.ok, 'Could not read transfer history from Stellar Horizon.');
@@ -58,7 +61,7 @@ export async function history(p: Plan): Promise<Event[]> {
   returns.forEach(tx => known.set(hex(tx.hash()), 'return'));
   closes.forEach(tx => known.set(hex(tx.hash()), 'close'));
   const events: Event[] = [];
-  for (const row of rows.reverse()) {
+  for (const row of rows) {
     const outer = TransactionBuilder.fromXDR(row.envelope_xdr, network);
     ensure(hex(outer.hash()) === row.hash, 'Unexpected Horizon envelope hash.');
     const inner = 'innerTransaction' in outer ? outer.innerTransaction : outer;
@@ -75,6 +78,7 @@ export async function history(p: Plan): Promise<Event[]> {
       ...match, hash: row.hash, ledger: row.ledger, time: row.created_at,
       payer, fee: String(result.feeCharged), failure: row.successful ? undefined : resultCode(result),
     });
+    if (match.kind === 'close' && row.successful) break;
   }
   return events;
 }

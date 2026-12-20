@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { type Event, settlement } from '../src/protocol/history.ts';
+import { beforeLedger } from '../src/stellar/network.ts';
 import { plan } from './plan.ts';
+
+test('a history query starts just before the first transaction in its ledger', () => {
+  for (const ledger of [1, 100, 6_346_324, 2 ** 31]) {
+    const cursor = beforeLedger(ledger);
+    assert.equal(cursor >> 32n, BigInt(ledger - 1));
+    assert.equal((cursor + 1n) >> 32n, BigInt(ledger));
+  }
+  for (const ledger of [0, -1, 1.25, 2 ** 31 + 1, NaN]) assert.throws(() => beforeLedger(ledger));
+});
 
 test('a receipt needs a funded transfer and a successful settlement in its ledger window', () => {
   const p = plan();

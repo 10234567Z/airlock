@@ -1,6 +1,6 @@
 import type { Payment } from '../core/code.ts';
 import { amountOf, checkAccount, ensure } from '../core/values.ts';
-import { horizon, issuer } from './network.ts';
+import { beforeLedger, horizon, issuer } from './network.ts';
 
 export type PaymentRecord = {
   id: string;
@@ -50,12 +50,10 @@ export async function incoming(account: string) {
 }
 
 // A moving inbox window can forget a paid request and show its QR again.
-// Horizon operation IDs start with the ledger in the upper 32 bits. Read
-// forwards from the request's fixed boundary, independent of recent activity.
+// Read forwards from the request's fixed boundary instead.
 export async function requestedPayments(request: Payment, afterLedger: number) {
-  ensure(Number.isSafeInteger(afterLedger) && afterLedger > 0 && afterLedger < 2 ** 31,
-    'Invalid request ledger.');
-  const cursor = (BigInt(afterLedger + 1) << 32n) - 1n;
+  ensure(afterLedger > 0, 'Invalid request ledger.');
+  const cursor = beforeLedger(afterLedger + 1);
   const rows = await payments(request.recipient, `cursor=${cursor}&order=asc&limit=200`);
   const received = rows.filter(item => matches(item, request, afterLedger));
   ensure(received.length || rows.length < 200,

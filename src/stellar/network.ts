@@ -8,6 +8,13 @@ export const usdc = new Asset('USDC', issuer);
 export const token = usdc.contractId(network);
 export const horizon = 'https://horizon-testnet.stellar.org';
 
+// Horizon transaction and operation IDs store the ledger in their high 32
+// bits. An ascending query starts strictly after the supplied cursor.
+export function beforeLedger(ledger: number) {
+  ensure(Number.isSafeInteger(ledger) && ledger > 0 && ledger <= 2 ** 31, 'Invalid history ledger.');
+  return (BigInt(ledger) << 32n) - 1n;
+}
+
 declare const AIRLOCK_GATEWAY: boolean;
 const local = typeof AIRLOCK_GATEWAY !== 'undefined' && AIRLOCK_GATEWAY;
 export const server = new rpc.Server(

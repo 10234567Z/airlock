@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowUpRight, CircleCheck, Fingerprint, RefreshCw } from 'lu
 import { findTransfer, remember } from '../browser/journal.ts';
 import type { Plan } from '../core/code.ts';
 import { decimal } from '../core/values.ts';
+import { settlement } from '../protocol/history.ts';
 import { relay } from '../protocol/relay.ts';
 import { inspect, nextInstruction, type Phase, type Snapshot } from '../protocol/state.ts';
 import { bump, type Payer, type Progress } from '../stellar/submit.ts';
@@ -39,6 +40,17 @@ function Ledger({ state, plan }: { state: Snapshot; plan: Plan }) {
     </div>
     <progress max={plan.cutoff - plan.born} value={left} aria-label="Ledgers until return" />
   </div>;
+}
+
+function hasReceipt(plan: Plan, state: Snapshot) {
+  if (state.phase !== 'delivered' && state.phase !== 'returned') return false;
+  try {
+    settlement(plan, state.events);
+    return true;
+  } catch {
+    // An unsolicited deposit can settle without a matching wallet approval.
+    return false;
+  }
 }
 
 export function Transfer({ id, payer, sender, approve }: Props) {
@@ -98,7 +110,7 @@ export function Transfer({ id, payer, sender, approve }: Props) {
               <><Fingerprint size={19} />Approve with passkey</> : <>{button}<ArrowUpRight size={17} /></>}
           </button>}
           {action && <p class="hint">This device pays up to {decimal(BigInt(bump(payer, nextInstruction(plan, data)).fee))} Testnet XLM in fees.</p>}
-          {(phase === 'delivered' || phase === 'returned') && <div class="stack tight">
+          {hasReceipt(plan, data) && <div class="stack tight">
             <CopyButton title="Copy receipt link" label="Copy receipt link"
               value={new URL(`${sender ? peer : ''}#receipt/${code}`, location.href).href} />
             <p class="hint">Shares the amount, memo, addresses and public transactions.</p>
