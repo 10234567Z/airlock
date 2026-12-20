@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { decode } from '../src/core/code.ts';
 import { amountOf, decimal } from '../src/core/values.ts';
+import { settlement as confirm } from '../src/protocol/history.ts';
 import { inspect } from '../src/protocol/state.ts';
 import { checkNetwork, horizon, issuer } from '../src/stellar/network.ts';
 
@@ -18,6 +19,7 @@ for (const { code, outcome, settlement, failure } of records) {
   const state = await inspect(plan);
   assert.ok(state.closed);
   assert.equal(state.phase, outcome);
+  assert.equal(confirm(plan, state.events).result.hash, settlement);
   const delivered = outcome === 'delivered';
   const success = state.events.filter(e => !e.failure);
   assert.deepEqual(success.map(e => e.kind), ['setup', 'fund', delivered ? 'payment' : 'return', 'close']);

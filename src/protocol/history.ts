@@ -4,7 +4,7 @@ import { ensure, hex } from '../core/values.ts';
 import { horizon, network } from '../stellar/network.ts';
 import { resultCode, type Receipt } from '../stellar/submit.ts';
 import { transfer } from '../stellar/transfer.ts';
-import { instructions } from './instructions.ts';
+import { instructions, setupWidth } from './instructions.ts';
 import { setup } from './lock.ts';
 
 type Record = {
@@ -67,4 +67,20 @@ export async function history(p: Plan): Promise<Event[]> {
     });
   }
   return events;
+}
+
+// The shared link supplies instructions, never an outcome. Only a successful
+// setup, wallet transfer and matching inner envelope can produce a receipt.
+export function settlement(p: Plan, events: Event[]) {
+  const confirmed = events.filter(row => !row.failure);
+  const [lock, fund, result, close] = confirmed;
+  ensure(lock?.kind === 'setup' && fund?.kind === 'fund' &&
+    (result?.kind === 'payment' || result?.kind === 'return') &&
+    (confirmed.length === 3 || (confirmed.length === 4 && close?.kind === 'close')),
+  'Could not verify a settled transfer in Testnet history. It may still be pending or no longer indexed.');
+  ensure(lock.ledger >= p.born && lock.ledger < p.born + setupWidth &&
+    lock.ledger <= fund.ledger && fund.ledger < p.cutoff &&
+    fund.ledger <= result.ledger && (result.ledger < p.cutoff) === (result.kind === 'payment') &&
+    (!close || close.ledger >= result.ledger), 'The settlement ledgers do not match this transfer.');
+  return { result, close };
 }
