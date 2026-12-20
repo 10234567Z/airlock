@@ -108,6 +108,12 @@ The dashboard reads the classic trustline and the wallet balance at the same
 ledger. It displays them separately. A new quote uses the classic balance
 first.
 
+The first purchase may open a USDC trustline. The deposit review shows the
+additional base reserve for this trustline separately from the maximum XLM
+price. Airlock requires 10 XLM beyond the price limit and reserves to
+cover fees and future transfers. It rechecks the account sequence, USDC
+balance, reserve and price deadline before submitting the purchase.
+
 In a public Testnet run, the tab closed after a
 [purchase of 0.0385121 USDC](https://horizon-testnet.stellar.org/transactions/cf1934363d4397e4e60fadb81f063ef7c463cfaaa4ba5bf88bb414d68f310cad).
 The next tab [deposited 0.0184011 USDC](https://horizon-testnet.stellar.org/transactions/3112eccdb7fc9b3249dd8d7322cc83e7dc2f81077d34e023fad2d4682412fe1b)
@@ -126,6 +132,27 @@ It checks the returned envelope, result and fee bump inner hash when present.
 An absent record alone cannot establish failure. The wallet waits for a
 confirmation or a closed ledger past the deadline, then asks the user to
 review balances. It never repeats the interrupted submission on reload.
+
+## Fees and reserves
+
+**Wallet details** reads the classic fee account and both USDC balances at
+one ledger. Stellar's [minimum balance formula](https://developers.stellar.org/docs/build/guides/transactions/sponsored-reserves#effect-on-minimum-balance)
+is `(2 + subentries + sponsoring − sponsored) × base reserve`. The available
+XLM balance excludes this minimum and outstanding selling liabilities.
+Airlock reads the base reserve from Horizon's ledger summary or the RPC
+ledger header. Before setup it rechecks the reserve and compares the fee
+bid with the displayed maximum. At least 1 XLM must remain available to
+cover the separate funding transaction.
+
+For example, [ledger 6,347,863](https://horizon-testnet.stellar.org/ledgers/6347863)
+had a base reserve of 0.5 XLM. The [14-operation setup](https://horizon-testnet.stellar.org/transactions/beaeccdcc10b3248ea7e0f8fce7e4e20f1640731f4bae869a60f607c342597fa)
+bid 0.0014 XLM and paid 0.00014 XLM. Its [sponsorships](https://horizon-testnet.stellar.org/transactions/beaeccdcc10b3248ea7e0f8fce7e4e20f1640731f4bae869a60f607c342597fa/effects?limit=100)
+held 6 XLM: two units for the account, one for the trustline and nine for
+signers. The payment consumed one signer, releasing 0.5 XLM. The
+[close](https://horizon-testnet.stellar.org/transactions/c7a9973e78295e920128a080e25a96dfdb7f6bf79a6785cda8b916da71536d00/effects?limit=100)
+consumed its own signer and removed the seven unused signers, trustline and
+account, releasing the remaining 5.5 XLM. `npm run verify` compares the
+signer hashes with the sponsorship effects for each example.
 
 ## Approval
 
@@ -179,8 +206,7 @@ before inclusion leaves the same attempt available.
 Closing removes the trustline and merges the account to the sponsor. A
 nonempty trustline blocks both operations atomically. Cleanup slots precede
 the next return, so a failed close cannot skip it. Each successful close
-releases the remaining sponsorship. The initial reserve is twelve base
-reserve units: two for the account, one for the trustline and nine for signers.
+releases the remaining sponsorship.
 If a payment attempt consumes its signer before funding, Airlock checks the
 included failure and zero balance, prevents approval and offers cleanup.
 

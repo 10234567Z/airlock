@@ -52,7 +52,8 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
    Testnet account and trustline. Enter a small amount such as `0.05`, generate
    a memo ID or enter text, then select **Create request → Open request in wallet**.
 2. Create a passkey. If the wallet needs more USDC, the request offers to
-   fill in the difference. Review the deposit amount and maximum XLM cost.
+   fill in the difference. Review the deposit amount, maximum XLM cost
+   and any reserve for a new USDC trustline.
    Airlock uses USDC in the device's classic account first, then exchanges
    Friendbot XLM for the remainder on Stellar. The purchase and deposit are
    separate transactions. Keep the tab open until both settle. If confirmation
@@ -65,9 +66,9 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
    recipient. Select **Edit details** to change an import. If the same wallet
    has a transfer with these details in this browser, **Open saved transfer**
    to check its status. Choose **Use details again** only for an intentional
-   repeat. Choose a delivery window, select **Prepare transfer**, review the
-   locked instructions and approve with your passkey. Preparation starts the
-   ledger countdown.
+   repeat. Choose a delivery window and check the temporary XLM reserve and
+   maximum setup fee. Select **Prepare transfer** to start the ledger
+   countdown. Review the locked instructions and approve with your passkey.
 4. Save the **transfer QR** or copy its code. This is different from the
    recipient's payment request. Anyone with the transfer code can see the
    details and submit the approved transactions.
@@ -91,6 +92,11 @@ leaving the device. A passkey can reopen the contract wallet on the same
 site. It cannot restore the browser's separate fee account or local history.
 The receiver must accept payments from a temporary source account. Never
 use a service that sends refunds back to the payment's source.
+
+**Fees and reserves.** Open **Wallet details** to see how much Testnet XLM
+the classic account can spend. Preparing a transfer at a base reserve of
+0.5 XLM holds 6 XLM. Stellar releases some as it consumes signers and the
+rest when the transfer account closes. Network fees are spent separately.
 
 **Keeping a wallet active.** Stellar archives expired contract records.
 Open **Wallet details** to see how long the wallet and its current USDC
@@ -135,9 +141,10 @@ Another browser scanned the QR, [delivered the payment](https://horizon-testnet.
 with the exact text `00-b94801b / café+%` and [released the reserve](https://horizon-testnet.stellar.org/transactions/14ff9519eba7e78272194b82bc6931a1a131544ca49929edf74b77f160e027ee).
 
 Run `npm run verify` to check the [public transfer codes](docs/receipts.json)
-against Horizon and RPC. This is read-only. Testnet resets can remove accounts
-and history. The ledger proves payment terms and fee payers. Reproduce the
-server shutdown with the browser test below.
+against Horizon and RPC. It checks the payment terms, passkey approvals, fee
+payers and [reserve release](docs/protocol.md#fees-and-reserves) without
+submitting transactions. Testnet resets can remove accounts and history.
+Reproduce the server shutdown with the browser test below.
 
 ## Development
 
@@ -167,7 +174,9 @@ not been tested. Screenshots stay in `test-results/`.
 
 Both payment tests publish the receiving account’s memo requirement and
 check it with the Stellar SDK. They compare the reviewed price limit with the
-exchange operation and actual XLM spent. The hosted test reopens a paid
+exchange operation and actual XLM spent. They also check the fee bid, charge
+and additional reserve against the setup shown in the wallet.
+The hosted test reopens a paid
 request and verifies that the sender can inspect the original receipt without
 a second deposit. Append `--minimum` after the site URL in `test:hosted` to
 send the smallest possible amount, `0.0000001` USDC.
