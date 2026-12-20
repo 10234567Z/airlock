@@ -36,7 +36,7 @@ try {
   assert.equal(new URL(url).origin, wallet.origin);
   await checkRequest(sender, url, payment);
 
-  await prepareDraft(sender, payment, 60, 'unfunded');
+  await prepareDraft(sender, payment, 12, 'unfunded');
   const empty = await submitEmpty(sender, limited);
   assert.equal(await walletBalance(id), total);
   const decline = await prepare(sender, {
@@ -77,7 +77,7 @@ try {
   await screenshot(receiver, 'matched-request');
   await settle(courier, decline, 'failed', limited);
   await settle(courier, timeout, 'timeout', limited);
-  await releaseEmpty(courier, empty);
+  await releaseEmpty(courier, empty, limited);
   assert.equal(await walletBalance(id), total - amount);
   assert.equal(sponsored((await classic(delivery.plan.sponsor)).account), 0);
   assert.deepEqual(walletCalls, []);

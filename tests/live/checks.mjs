@@ -40,18 +40,32 @@ export async function submitEmpty(page, payer) {
   return code;
 }
 
-export async function releaseEmpty(page, code) {
+export async function releaseEmpty(page, code, payer) {
+  const plan = decode(code);
+  const { returns } = instructions(plan);
+  const source = await classic(plan.transit);
+  assert.ok(source.ledger >= plan.cutoff);
+  assert.equal(source.line.balance, 0n);
+  // Only on the deliberately unfunded account, bypass the UI preflight to
+  // exercise Stellar's inclusion and sequence rules for all three slots.
+  for (const [index, current] of returns.entries()) {
+    if (returns[index + 1]) await expectFailure(payer, returns[index + 1], 'txBadSeq');
+    await expectFailure(payer, current, 'invokeHostFunctionTrapped', true);
+    const { account, line } = await classic(plan.transit);
+    assert.equal(account.seqNum, BigInt(current.sequence));
+    assert.equal(line.balance, 0n);
+  }
   await page.getByRole('link', { name: 'Relay', exact: true }).click();
   await page.getByLabel('Transfer code').fill(code);
   await click(page, 'Verify transfer');
   await heading(page, 'Unfunded');
   await click(page, 'Release reserve');
   await page.getByText('Transfer account closed. Reserve released.', { exact: true }).waitFor();
-  const plan = decode(code);
   const state = await inspect(plan);
   assert.equal(state.closed, true);
   assert.equal(state.phase, 'unfunded');
   assert.ok(!state.events.some(e => e.kind === 'fund'));
+  assert.equal(state.events.filter(e => e.kind === 'return' && e.failure).length, 3);
   assert.throws(() => settlement(plan, state.events), /Could not verify/);
   console.log('Unfunded transfer closed', state.events.at(-1).hash);
 }
@@ -89,6 +103,15 @@ export async function settle(page, { filename, plan }, mode, payer) {
     await page.locator('input[type=file]').setInputFiles(filename);
     await page.getByRole('heading', { name: 'Ready to return' }).waitFor({ timeout: 100_000 });
     if (mode === 'timeout') await expectFailure(payer, instructions(plan).payment, 'txTooLate');
+    if (mode === 'failed') {
+      // A real failed payment advances the source sequence. Attempting to
+      // merge with the USDC still present must leave the first return intact.
+      await expectFailure(payer, instructions(plan).closes[0], 'changeTrustInvalidLimit', true);
+      const before = await inspect(plan);
+      assert.equal(before.held, plan.amount);
+      assert.equal(before.action, 'return');
+      assert.equal(before.attempt, 0);
+    }
   }
   await click(page, deliver ? 'Deliver payment' : 'Return to wallet');
   await heading(page, deliver ? 'Delivered' : 'Returned');
