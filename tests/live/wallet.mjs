@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { decode } from '../../src/core/code.ts';
 import { amountOf, decimal } from '../../src/core/values.ts';
-import { parseRequest } from '../../src/core/request.ts';
+import { parseRequest, requestCode } from '../../src/core/request.ts';
 import { classic, walletBalance } from '../../src/stellar/network.ts';
 import { click, heading, output, screenshot } from './devices.mjs';
 
 export async function createWallet(page, total) {
+  const initial = new URL(page.url());
   await click(page, 'Create passkey wallet');
   await heading(page, 'Passkey wallet');
   await page.locator('[data-balance]').waitFor();
@@ -35,10 +36,17 @@ export async function createWallet(page, total) {
   assert.equal(await page.locator('.balance .identifier code').first().innerText(), id);
   assert.notEqual(await page.locator('.balance .identifier code').last().innerText(), deployer);
   await page.locator('.balance summary').click();
-  await click(page, 'Add USDC');
   const modal = page.getByRole('dialog');
-  await modal.getByLabel('Amount').fill(decimal(total));
+  if (initial.hash.startsWith('#pay/')) {
+    await page.goto(initial.href);
+    await click(page, `Add ${decimal(total)} USDC to wallet`);
+    assert.equal(await modal.getByLabel('Amount').inputValue(), decimal(total));
+  } else {
+    await click(page, 'Add USDC');
+    await modal.getByLabel('Amount').fill(decimal(total));
+  }
   await click(modal, 'Review deposit');
+  await modal.getByText('Deposit amount').locator('..').getByText(`${decimal(total)} USDC`).waitFor();
   await click(modal, 'Confirm deposit');
   await heading(modal, 'USDC added');
   await screenshot(page, 'deposit');
@@ -85,6 +93,14 @@ export async function request(receiver, amount, textMemo) {
 }
 
 export async function checkRequest(page, url, payment) {
+  const balance = amountOf(await page.locator('[data-balance]').innerText());
+  const larger = new URL(url);
+  larger.hash = `pay/${requestCode({ ...payment, amount: balance + 1n })}`;
+  await page.goto(larger.href);
+  await click(page, 'Add 0.0000001 USDC to wallet');
+  const review = page.getByRole('dialog');
+  assert.equal(await review.getByLabel('Amount').inputValue(), '0.0000001');
+  await click(review, 'Close');
   await page.goto(url);
   await page.getByText(/Request imported/).waitFor();
   const amount = page.getByLabel('Amount');

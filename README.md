@@ -23,8 +23,8 @@ and create a request. The public apps run in the browser and talk directly to
 Stellar. To run the wallet with its own stoppable RPC gateway, use the local setup.
 
 Install Node.js 22.18 or later and use a browser with discoverable ES256
-passkeys, IndexedDB, Web Locks and Web Crypto Ed25519 support. Use `localhost` for the
-local apps. Internet access is required. No environment variables, API keys,
+passkeys, IndexedDB, Web Locks and Web Crypto Ed25519 support. Use `localhost`
+for the local apps. Internet access is required. No environment variables, API keys,
 seed phrases, local blockchain or browser extensions are needed.
 
 ```sh
@@ -48,7 +48,8 @@ the two ports. Set both consistently. Browser storage is scoped to the origin.
 1. In **Relay → Receive**, enable USDC deposits. This activates a classic
    Testnet account and trustline. Enter a small amount such as `0.05`, generate
    a memo ID or enter text, then select **Create request → Open request in wallet**.
-2. Create a passkey. Select **Add USDC** and review the price.
+2. Create a passkey. If the wallet needs more USDC, the request offers to
+   fill in the difference. Review the deposit amount and maximum XLM cost.
    Airlock uses USDC in the device's classic account first, then exchanges
    Friendbot XLM for the remainder on Stellar. The purchase and deposit are
    separate transactions. Keep the tab open until both settle. If confirmation

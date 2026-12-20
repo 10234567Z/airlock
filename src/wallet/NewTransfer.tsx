@@ -11,9 +11,9 @@ import { Scan } from '../ui/QR.tsx';
 import { peer } from '../ui/Shell.tsx';
 import type { BalanceProps } from './Balance.tsx';
 
-type Props = Pick<BalanceProps, 'wallet' | 'payer' | 'balance'> & { request?: string };
+type Props = Pick<BalanceProps, 'wallet' | 'payer' | 'balance' | 'setDeposit'> & { request?: string };
 
-export function NewTransfer({ wallet, payer, balance, request }: Props) {
+export function NewTransfer({ wallet, payer, balance, request, setDeposit }: Props) {
   const [recipient, setRecipient] = useState('');
   const [value, setValue] = useState('');
   const [memo, setMemo] = useState<DepositMemo>({ type: 'id', value: '' });
@@ -22,6 +22,7 @@ export function NewTransfer({ wallet, payer, balance, request }: Props) {
   const [imported, setImported] = useState(false);
   const keepDraft = useRef(false);
   const job = useTask();
+  const missing = imported && balance !== undefined ? amountOf(value) - balance : 0n;
 
   function clearDetails() {
     setImported(false);
@@ -129,11 +130,18 @@ export function NewTransfer({ wallet, payer, balance, request }: Props) {
         </div>
       </fieldset>
       <Alert text={job.error} />
-      <button class="btn" disabled={job.busy || !balance}>
-        {job.busy ? <Busy step={job.step} /> : <>Prepare transfer<ArrowRight size={17} /></>}
-      </button>
-      <p class="hint">{balance === 0n ? 'Add USDC to prepare a transfer.' :
-        'Preparation reserves Testnet XLM. Your USDC stays in your wallet until passkey approval.'}</p>
+      {missing > 0n && !job.busy ? <>
+        <button type="button" class="btn" onClick={() => setDeposit(decimal(missing))}>
+          Add {decimal(missing)} USDC to wallet<ArrowRight size={17} />
+        </button>
+        <p class="hint">You need {decimal(missing)} more USDC for this request. Review the deposit first, then prepare the transfer.</p>
+      </> : <>
+        <button class="btn" disabled={job.busy || !balance}>
+          {job.busy ? <Busy step={job.step} /> : <>Prepare transfer<ArrowRight size={17} /></>}
+        </button>
+        <p class="hint">{balance === 0n ? 'Add USDC to prepare a transfer.' :
+          'Preparation reserves Testnet XLM. Your USDC stays in your wallet until passkey approval.'}</p>
+      </>}
     </form>
   </section>;
 }

@@ -19,14 +19,17 @@ import { NewTransfer } from './NewTransfer.tsx';
 
 function Dashboard({ wallet, payer, request }: { wallet: Wallet; payer: Payer; request?: string }) {
   const { data, error, refresh } = useLive(() => walletBalance(wallet.id), wallet.id, 12_000);
+  // Both the balance card and an underfunded request open the same review.
+  const [deposit, setDeposit] = useState<string>();
   return <div class="stack loose">
     <h1>Passkey wallet</h1>
     <div class="columns wallet-dashboard">
       <div class="stack">
-        <Balance wallet={wallet} payer={payer} balance={data} error={error} refresh={refresh} />
+        <Balance wallet={wallet} payer={payer} balance={data} error={error} refresh={refresh}
+          deposit={deposit} setDeposit={setDeposit} />
         <Activity wallet={wallet.id} compact />
       </div>
-      <NewTransfer request={request} wallet={wallet} payer={payer} balance={data} />
+      <NewTransfer request={request} wallet={wallet} payer={payer} balance={data} setDeposit={setDeposit} />
     </div>
   </div>;
 }

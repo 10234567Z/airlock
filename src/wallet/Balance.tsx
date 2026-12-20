@@ -11,23 +11,24 @@ import { TopUp } from './TopUp.tsx';
 
 export type BalanceProps = {
   wallet: Wallet; payer: Payer; balance?: bigint; error?: string; refresh: () => void;
+  deposit?: string;
+  setDeposit: (value?: string) => void;
 };
 
-export function Balance({ wallet, payer, balance, error, refresh }: BalanceProps) {
-  const [deposit, setDeposit] = useState(false);
+export function Balance({ wallet, payer, balance, error, refresh, deposit, setDeposit }: BalanceProps) {
   const [previous, setPrevious] = useState(() => lastSubmission(payer));
   useEffect(() => watchDeposits(payer, () => {
     const pending = lastSubmission(payer);
     setPrevious(pending);
-    if (!pending) setDeposit(false);
+    if (!pending) setDeposit();
     refresh();
-  }), [payer, refresh]);
+  }), [payer, refresh, setDeposit]);
   function update() {
     setPrevious(lastSubmission(payer));
     refresh();
   }
   function close() {
-    setDeposit(false);
+    setDeposit();
     update();
   }
   return <section class="balance stack">
@@ -39,7 +40,7 @@ export function Balance({ wallet, payer, balance, error, refresh }: BalanceProps
     </div>
     {error ? <Alert text={error} retry={refresh} /> : balance === undefined ? <Busy step="Reading USDC balance" /> :
       <div class="row wrap"><strong class="display number" data-balance>{decimal(balance)}</strong><AssetLabel /></div>}
-    <button class="btn bright" onClick={() => { setPrevious(lastSubmission(payer)); setDeposit(true); }}>
+    <button class="btn bright" onClick={() => { setPrevious(lastSubmission(payer)); setDeposit(''); }}>
       {previous ? 'Check previous deposit' : <><Plus size={19} />Add USDC</>}
     </button>
     <details>
@@ -51,8 +52,8 @@ export function Balance({ wallet, payer, balance, error, refresh }: BalanceProps
         <Address id={payer.id} label="fee account address" />
       </div>
     </details>
-    {deposit && (previous
+    {deposit !== undefined && (previous
       ? <DepositCheck key={previous.hash} payer={payer} step={previous} close={close} />
-      : <TopUp payer={payer} wallet={wallet} refresh={update} close={close} />)}
+      : <TopUp initial={deposit} payer={payer} wallet={wallet} refresh={update} close={close} />)}
   </section>;
 }

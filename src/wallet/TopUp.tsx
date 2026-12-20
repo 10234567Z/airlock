@@ -10,10 +10,10 @@ import { Alert, Busy, HashLink, Modal, short } from '../ui/common.tsx';
 import { AmountField } from '../ui/Fields.tsx';
 import { useLive, useTask } from '../ui/hooks.ts';
 
-type Props = { wallet: Wallet; payer: Payer; close: () => void; refresh: () => void };
+type Props = { wallet: Wallet; payer: Payer; initial: string; close: () => void; refresh: () => void };
 
-export function TopUp({ wallet, payer, close, refresh }: Props) {
-  const [value, setValue] = useState('');
+export function TopUp({ wallet, payer, initial, close, refresh }: Props) {
+  const [value, setValue] = useState(initial);
   const [offer, setOffer] = useState<Quote>();
   const [receipts, setReceipts] = useState<{ deposit: Receipt; exchange?: Receipt }>();
   const job = useTask();
@@ -52,6 +52,7 @@ export function TopUp({ wallet, payer, close, refresh }: Props) {
       </fieldset>
       {offer ? <div class="details">
         <div><span>To passkey wallet</span><code>{wallet.id}</code></div>
+        <div><span>Deposit amount</span><strong>{decimal(offer.amount)} USDC</strong></div>
         <div><span>From classic account</span><strong>{decimal(offer.amount - offer.buy)} USDC</strong></div>
         {offer.buy > 0n && <>
           <div><span>Buy on Stellar</span><strong>{decimal(offer.buy)} USDC</strong></div>
