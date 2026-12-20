@@ -1,0 +1,72 @@
+import { ArrowRight, CheckCircle2 } from 'lucide-preact';
+import { useState } from 'preact/hooks';
+import { amountOf, decimal, ensure } from '../core/values.ts';
+import { classic } from '../stellar/network.ts';
+import type { Payer, Receipt } from '../stellar/submit.ts';
+import { quote, topUp, type Quote } from '../stellar/topup.ts';
+import { readSigner, type Wallet } from '../stellar/wallet.ts';
+import { Alert, Busy, HashLink, Modal, short } from '../ui/common.tsx';
+import { AmountField } from '../ui/Fields.tsx';
+import { useLive, useTask } from '../ui/hooks.ts';
+
+type Props = { wallet: Wallet; payer: Payer; close: () => void; refresh: () => void };
+
+export function TopUp({ wallet, payer, close, refresh }: Props) {
+  const [value, setValue] = useState('');
+  const [offer, setOffer] = useState<Quote>();
+  const [receipts, setReceipts] = useState<{ deposit: Receipt; exchange?: Receipt }>();
+  const job = useTask();
+  const balance = useLive(() => classic(payer.id), payer.id);
+  const available = balance.data?.line?.balance;
+
+  function proceed() {
+    void job.run(async progress => {
+      if (!offer) {
+        progress('Reading the Stellar exchange');
+        setOffer(await quote(payer, amountOf(value)));
+        return;
+      }
+      try {
+        progress('Verifying the receiving wallet');
+        ensure(await readSigner(wallet.id) === wallet.publicKey, 'Reconnect your wallet to continue.');
+        setReceipts(await topUp(payer, wallet.id, offer, progress));
+      } finally {
+        setOffer(undefined);
+        balance.refresh();
+        refresh();
+      }
+    });
+  }
+
+  return <Modal title={receipts ? 'USDC added' : 'Add USDC'} close={close} busy={job.busy}>
+    {receipts ? <div class="stack">
+      <div class="row note"><CheckCircle2 size={18} />{value} USDC deposited to {short(wallet.id)}</div>
+      {receipts.exchange && <div class="between">Stellar exchange<HashLink id={receipts.exchange.hash} /></div>}
+      <div class="between">Wallet deposit<HashLink id={receipts.deposit.hash} /></div>
+      <button class="btn" onClick={close}>Done</button>
+    </div> : <form onSubmit={e => { e.preventDefault(); proceed(); }}>
+      <p class="small">Use USDC already in your classic account first. Exchange Testnet XLM from Friendbot for the rest.</p>
+      <fieldset class="stack" disabled={job.busy || Boolean(offer)}>
+        <AmountField value={value} set={setValue} max={available} />
+      </fieldset>
+      {offer ? <div class="details">
+        <div><span>To passkey wallet</span><code>{short(wallet.id)}</code></div>
+        <div><span>From classic account</span><strong>{decimal(offer.amount - offer.buy)} USDC</strong></div>
+        {offer.buy > 0n && <>
+          <div><span>Buy on Stellar</span><strong>{decimal(offer.buy)} USDC</strong></div>
+          <div><span>Quoted cost</span><strong>{decimal(offer.price)} XLM</strong></div>
+          <div><span>Maximum cost</span><strong>{decimal(offer.maximum)} XLM</strong></div>
+          <p class="hint">Quote valid for 60 seconds. Includes up to 1% price movement. Network fees are separate.</p>
+        </>}
+      </div> : balance.data?.account && <div class="details">
+        <div><span>Classic balance</span><strong>{decimal(available ?? 0n)} USDC</strong></div>
+        <div><span>Testnet balance</span><strong>{decimal(balance.data.account.balance)} XLM</strong></div>
+      </div>}
+      <Alert text={job.error || balance.error} />
+      <button class="btn" disabled={job.busy}>
+        {job.busy ? <Busy step={job.step} /> : <>{offer ? 'Confirm deposit' : 'Review deposit'}<ArrowRight size={17} /></>}
+      </button>
+      {offer && !job.busy && <button class="link" type="button" onClick={() => setOffer(undefined)}>Edit amount</button>}
+    </form>}
+  </Modal>;
+}
