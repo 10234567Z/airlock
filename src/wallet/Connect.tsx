@@ -1,11 +1,13 @@
 import { ArrowRight, ArrowUpRight, Fingerprint, KeyRound, ShieldCheck } from 'lucide-preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import receipts from '../../docs/receipts.json' with { type: 'json' };
-import { clearRegistration, pending, saveRegistration, saveWallet } from '../browser/journal.ts';
+import {
+  clearRegistration, pending, saveRegistration, saveWallet, walletRecord, watchRegistration,
+} from '../browser/journal.ts';
 import { recover, register } from '../browser/passkey.ts';
 import { withPayerLock } from '../browser/payerLock.ts';
 import { parseRequest } from '../core/request.ts';
-import { decimal } from '../core/values.ts';
+import { decimal, ensure } from '../core/values.ts';
 import { activate } from '../stellar/payer.ts';
 import type { Payer } from '../stellar/submit.ts';
 import { deploy, type Wallet } from '../stellar/wallet.ts';
@@ -40,32 +42,42 @@ export function Connect({ payer, error, connected, request, retry }: {
   payer?: Payer; error?: string; connected: (wallet: Wallet) => void; request?: string; retry: () => void;
 }) {
   const [current, setCurrent] = useState(pending);
+  useEffect(() => watchRegistration(setCurrent), []);
   const job = useTask();
   const supported = Boolean(window.PublicKeyCredential && navigator.credentials);
 
-  function open(existing: boolean) {
+  function open(action: 'create' | 'recover' | 'discard') {
     if (!payer) return;
-    void job.run(async progress => {
+    void job.run(progress => withPayerLock(payer, async () => {
+      // A storage event can arrive after this click. Check again while the
+      // registration and connection records are exclusively held.
+      const active = walletRecord();
+      if (active) return connected(active);
+      const saved = pending();
+      setCurrent(saved);
+      ensure(saved?.credentialId === current?.credentialId, 'Setup changed in another tab. Check the options again.');
+      if (action === 'discard') {
+        clearRegistration();
+        setCurrent(undefined);
+        return;
+      }
       let wallet: Wallet;
-      if (existing) {
+      if (action === 'recover') {
         progress('Choose your Airlock passkey');
         wallet = await recover();
         await activate(payer, progress);
       } else {
-        wallet = await withPayerLock(payer, async () => {
-          progress('Create a passkey on your device');
-          const registration = current ?? await register(payer.id);
-          saveRegistration(registration);
-          setCurrent(registration);
-          await activate(payer, progress);
-          const { wallet } = await deploy(payer, registration, progress);
-          clearRegistration();
-          return wallet;
-        });
+        progress(saved ? 'Resuming wallet setup' : 'Create a passkey on your device');
+        const registration = saved ?? await register(payer.id);
+        saveRegistration(registration);
+        setCurrent(registration);
+        await activate(payer, progress);
+        wallet = (await deploy(payer, registration, progress)).wallet;
       }
       saveWallet(wallet);
+      if (action === 'create') clearRegistration();
       connected(wallet);
-    });
+    }));
   }
 
   const disabled = !payer || job.busy || !supported;
@@ -85,15 +97,15 @@ export function Connect({ payer, error, connected, request, retry }: {
           <p>Choose a classic Stellar account, lock in its deposit memo and approve the transfer with your passkey.</p>}
       </div>
       <div class="stack tight">
-        <button class="btn" onClick={() => open(false)} disabled={disabled}>
+        <button class="btn" onClick={() => open('create')} disabled={disabled}>
           <Fingerprint size={20} />{current ? 'Finish wallet setup' : 'Create passkey wallet'}<ArrowRight size={17} />
         </button>
-        <button class="btn secondary" disabled={disabled} onClick={() => open(true)}>
+        <button class="btn secondary" disabled={disabled} onClick={() => open('recover')}>
           <KeyRound size={18} />Use existing passkey
         </button>
-        {current && !job.busy && <button class="link" onClick={() => {
-          clearRegistration(); setCurrent(undefined); job.clear();
-        }}>Discard unfinished setup</button>}
+        {current && !job.busy && <button class="link" disabled={!payer} onClick={() => open('discard')}>
+          Discard unfinished setup
+        </button>}
         {job.busy && <Busy step={job.step} />}
         <Alert text={error || job.error || (!supported ? 'This browser does not support passkeys.' : '')}
           retry={error ? retry : undefined} />

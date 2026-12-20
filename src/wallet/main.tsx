@@ -46,7 +46,7 @@ function App() {
     setWallet(undefined);
     location.hash = '';
   }
-  useEffect(() => wallet && watchWallet(wallet, closeWallet), [wallet]);
+  useEffect(() => watchWallet(wallet, next => next ? setWallet(next) : closeWallet()), [wallet]);
   function leave() {
     disconnect();
     closeWallet();

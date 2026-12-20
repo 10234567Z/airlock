@@ -11,6 +11,7 @@ const prefix = typeof AIRLOCK_RELAY !== 'undefined' && AIRLOCK_RELAY
   ? 'airlock:relay:testnet:' : 'airlock:testnet:';
 const transferKey = `${prefix}transfer:`;
 const walletKey = `${prefix}wallet`;
+const registrationKey = `${prefix}registration`;
 const journal = new EventTarget();
 
 export class StorageError extends Error {
@@ -56,28 +57,38 @@ export function walletRecord() {
   if (wallet && credential(wallet) && typeof wallet.id === 'string' && StrKey.isValidContract(wallet.id)) return wallet;
 }
 
-// Disconnect stale tabs instead of switching the destination of an open
-// deposit or keeping a previous user's wallet visible.
-export function watchWallet(wallet: Wallet, leave: () => void) {
+// A sign-in screen can join a completed setup. Disconnect an already open
+// wallet on a change so an active deposit cannot switch destinations.
+export function watchWallet(wallet: Wallet | undefined, update: (next?: Wallet) => void) {
   const sync = (event: StorageEvent) => {
     if (event.key !== null && event.key !== walletKey) return;
     const current = walletRecord();
-    if (!current || current.id !== wallet.id || current.publicKey !== wallet.publicKey ||
-        current.credentialId !== wallet.credentialId) leave();
+    if (!wallet) {
+      if (current) update(current);
+    } else if (!current || current.id !== wallet.id || current.publicKey !== wallet.publicKey ||
+        current.credentialId !== wallet.credentialId) update();
   };
   window.addEventListener('storage', sync);
   return () => window.removeEventListener('storage', sync);
 }
 
 export function pending() {
-  const item = read<Registration>(`${prefix}registration`);
+  const item = read<Registration>(registrationKey);
   if (item && credential(item) && typeof item.deployer === 'string' &&
     StrKey.isValidEd25519PublicKey(item.deployer) && typeof item.salt === 'string' &&
     /^[0-9a-f]{64}$/.test(item.salt)) return item;
 }
 
-export const saveRegistration = (r: Registration) => write(`${prefix}registration`, r);
-export const clearRegistration = () => storage().removeItem(`${prefix}registration`);
+export function watchRegistration(update: (item?: Registration) => void) {
+  const sync = (event: StorageEvent) => {
+    if (event.key === null || event.key === registrationKey) update(pending());
+  };
+  window.addEventListener('storage', sync);
+  return () => window.removeEventListener('storage', sync);
+}
+
+export const saveRegistration = (r: Registration) => write(registrationKey, r);
+export const clearRegistration = () => storage().removeItem(registrationKey);
 export const saveWallet = (wallet: Wallet) => write(walletKey, wallet);
 export const disconnect = () => storage().removeItem(walletKey);
 
