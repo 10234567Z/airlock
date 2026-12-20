@@ -27,6 +27,39 @@ The SDK derives its Stellar Asset Contract from the asset and Testnet passphrase
 Amounts use integer stroops. Memo IDs stay decimal strings through the full
 unsigned 64-bit range. Text is limited to 28 UTF-8 bytes.
 
+## Payment requests
+
+Receive creates an unsigned [`web+stellar:pay` request](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0007.md).
+Airlock accepts only a fixed amount, classic destination, Circle Testnet USDC,
+explicit Testnet network passphrase and `MEMO_ID` or `MEMO_TEXT`. It rejects
+callbacks, additional fields and ambiguous memo encodings. Use `%20` for
+spaces and `%2B` for a plus. Choose text for identifiers with leading zeros.
+Opening a request never authorizes payment.
+
+The receiving browser saves the request and the last closed ledger at creation.
+It checks the latest 30 payment operations, including the transaction memo.
+If that page no longer covers the request, it also checks the first 200
+operations after the saved ledger. An incomplete search with no match hides
+the QR. A match requires a successful classic payment from a different account
+with the exact destination, amount, asset, memo type and value. Any sender
+can fulfill the request. Previously shared copies remain usable; recipients
+should allocate a distinct memo to each request.
+
+## Adding USDC
+
+The browser gets a direct, strict-receive quote from Stellar for any shortfall
+in its classic USDC balance. The user reviews a maximum XLM cost, including a
+1% price allowance. An exchange and a wallet deposit are separate transactions.
+If only the exchange succeeds, the USDC remains in the classic account. A new
+quote uses that balance first.
+
+Before each submission the browser saves its hash and time bound. After an
+interruption, the wallet looks up that hash in RPC and falls back to Horizon.
+It checks the returned envelope, result and fee bump inner hash when present.
+An absent record alone cannot establish failure. The wallet waits for a
+confirmation or a closed ledger past the deadline, then asks the user to
+review balances. It never repeats the interrupted submission on reload.
+
 ## Approval
 
 1. Read the recipient's USDC trustline and remaining capacity. The sender
@@ -81,6 +114,8 @@ nonempty trustline blocks both operations atomically. Cleanup slots precede
 the next return, so a failed close cannot skip it. Each successful close
 releases the remaining sponsorship. The initial reserve is twelve base
 reserve units: two for the account, one for the trustline and nine for signers.
+If a payment attempt consumes its signer before funding, Airlock checks the
+included failure and zero balance, prevents approval and offers cleanup.
 
 ## Read-only receipts
 
@@ -99,6 +134,10 @@ can prevent this check even when the payment remains in Horizon.
 
 ## Limits
 
+- Local wallet and relay processes have separate origins. The public static
+  build uses separate browser keys and journals on one origin. All scripts
+  on that origin share a browser security boundary. Use a dedicated, trusted
+  host for deployments. Public transaction data includes the signed origin.
 - A return requires an available fee payer and the transfer instructions.
   Issuer restrictions, archived entries, higher resource costs or repeated
   failures may prevent recovery. The signer set cannot be edited later.
@@ -107,5 +146,6 @@ can prevent this check even when the payment remains in Horizon.
 - Losing a passkey can make the contract balance inaccessible. Losing browser
   data removes the separate fee key and transfer history. Secure the browser
   profile, retain the QR and use a trusted origin.
-- Testnet resets erase state. Horizon can lag RPC; the receipt view checks
-  indexed transaction envelopes against the original plan after closure.
+- Testnet resets erase state. Horizon can lag RPC. Receipt verification reads
+  up to 100 transactions from the transfer account's creation window. Missing
+  history or excessive unrelated traffic can prevent verification.
