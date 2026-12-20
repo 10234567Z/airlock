@@ -46,8 +46,8 @@ textarea#recipient { min-height: 0; font-size: 14px; }
   .balance.stack { gap: 12px; border-radius: 18px; }
   .balance > .btn { width: 100%; min-height: 42px; padding: 9px; }
   .balance > details { padding-top: 13px; }
-  .wallet-dashboard > div:first-child { display: contents; }
-  .wallet-dashboard .recent { order: 3; }
+  .wallet-dashboard > div:first-child, .receiving > div:first-child { display: contents; }
+  .wallet-dashboard .recent, .receiving .inbox { order: 3; }
 }
 @media (max-width: 380px) {
   .wallet-dashboard h2 { font-size: 19px; }

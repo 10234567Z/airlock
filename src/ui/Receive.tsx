@@ -5,11 +5,11 @@ import { activeRequest, saveRequest, type ActiveRequest } from '../browser/journ
 import { withPayerLock } from '../browser/payerLock.ts';
 import { parseRequest, requestCode } from '../core/request.ts';
 import { amountOf, decimal, type DepositMemo } from '../core/values.ts';
-import { inbox, type PaymentRecord } from '../stellar/incoming.ts';
+import { inbox, operationNumber, type PaymentRecord } from '../stellar/incoming.ts';
 import { checkDestination, classic } from '../stellar/network.ts';
 import { activate } from '../stellar/payer.ts';
 import type { Payer } from '../stellar/submit.ts';
-import { Address, Alert, Busy, HashLink } from './common.tsx';
+import { Address, Alert, Busy, CopyButton, HashLink } from './common.tsx';
 import { AmountField, MemoField } from './Fields.tsx';
 import { useLive, useTask } from './hooks.ts';
 import { QR } from './QR.tsx';
@@ -32,12 +32,23 @@ function Request({ id, walletURL, active, setActive, received, unavailable }: Re
     const matched = Boolean(received?.length);
     return <section class="panel stack">
       <h2 class="row"><QrCode size={21} />Payment request</h2>
-      <p><strong>{decimal(request.amount)} USDC</strong> with memo {request.memo.type === 'id' ? 'ID' : 'text'} <bdi>{request.memo.value}</bdi></p>
+      <div class="details">
+        <div><span>Amount</span><strong>{decimal(request.amount)} USDC</strong></div>
+        <div><span>Memo {request.memo.type === 'id' ? 'ID' : 'text'}</span>
+          <div class="row">
+            <strong><bdi>{request.memo.value}</bdi></strong>
+            <CopyButton title="Copy requested memo" value={request.memo.value} />
+          </div>
+        </div>
+      </div>
       {unavailable ? <p class="small">Payment controls are hidden until the deposit history is available.</p> :
         !received && <Busy step="Checking for a matching deposit" />}
       {received && (received.length ? <div class="note stack tight" role="status">
         <strong class="row"><CheckCircle2 size={18} />{received.length === 1 ? 'Matching deposit' : `${received.length} matching deposits`}</strong>
-        {received.map(d => <HashLink key={d.id} id={d.transaction_hash} />)}
+        {received.map(d => <div class="between wrap" key={d.id}>
+          <span>Operation {operationNumber(d.id)} · Ledger #{d.transaction.ledger}</span>
+          <HashLink id={d.transaction_hash} />
+        </div>)}
       </div> : <div class="row small muted"><Clock3 size={16} />Awaiting a matching deposit</div>)}
       {received && !matched && <>
         <QR code={active.uri} name="request" />
@@ -47,12 +58,12 @@ function Request({ id, walletURL, active, setActive, received, unavailable }: Re
         </a>
       </>}
       <p class="hint">Checks for this amount and memo after ledger #{active.afterLedger}. Any sender can pay.</p>
-      <button class="btn secondary" onClick={() => {
+      {received && <button class="btn secondary" onClick={() => {
         saveRequest(id);
         setValue(matched ? '' : decimal(request.amount));
         setMemo(matched ? { type: 'id', value: '' } : request.memo);
         setActive(undefined);
-      }}>{matched ? 'New request' : 'Edit request'}</button>
+      }}>{matched ? 'New request' : 'Edit request'}</button>}
     </section>;
   }
   return <section class="panel stack">
@@ -86,18 +97,18 @@ function Request({ id, walletURL, active, setActive, received, unavailable }: Re
 }
 
 function Inbox({ data, error, refresh }: { data?: PaymentRecord[]; error?: string; refresh: () => void }) {
-  return <section class="panel stack">
+  return <section class="panel stack inbox">
     <h2>Recent deposits</h2>
     <Alert text={error} retry={refresh} />
     {!data && !error && <Busy step="Reading Stellar Horizon" />}
     {data?.length === 0 && <p class="small">No classic USDC deposits in the last 30 payment operations.</p>}
-    {data?.slice(0, 5).map(payment => <div class="between record" key={payment.id}>
-      <div>
+    {data?.slice(0, 5).map(payment => <div class="stack tight record" key={payment.id}>
+      <div class="between wrap">
         <strong>+{decimal(amountOf(payment.amount))} USDC</strong>
-        <p class="small">{payment.transaction.memo_type === 'none' ? 'No memo' :
-          <>Memo {payment.transaction.memo_type === 'id' ? 'ID' : payment.transaction.memo_type}: <bdi>{payment.transaction.memo}</bdi></>}</p>
+        <HashLink id={payment.transaction_hash} />
       </div>
-      <HashLink id={payment.transaction_hash} />
+      <p class="small">Operation {operationNumber(payment.id)} · {payment.transaction.memo_type === 'none' ? 'No memo' :
+        <>Memo {payment.transaction.memo_type === 'id' ? 'ID' : payment.transaction.memo_type}: <bdi>{payment.transaction.memo}</bdi></>}</p>
     </div>)}
   </section>;
 }
@@ -124,7 +135,7 @@ export function Receive({ payer, walletURL, children }: { payer: Payer; walletUR
     </div>
     <Alert text={error} retry={refresh} />
     {!data && !error && <Busy step="Reading your receiving account" />}
-    {data && <div class="columns">
+    {data && <div class="columns receiving">
       <div class="stack">
         <section class="panel stack">
           <h2 class="row"><ArrowDownLeft size={21} />Classic account</h2>
