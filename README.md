@@ -63,17 +63,44 @@ site. It cannot restore the browser's separate fee account or local history.
 
 ## Verify on Stellar
 
-These are public Testnet transactions made with Airlock:
+This run used wallet `CCZ4JU744DNILFDMOBN75SOEPY6DXQUXRNIEADYFR5JCJH47RFGHWYH4`.
+After approval, the wallet server was stopped. A fresh browser used the
+independent relay to submit all three settlements.
 
-- [Passkey wallet deployment](https://horizon-testnet.stellar.org/transactions/abe3ff712419ce92f24acea258d061403108b16c8b300c29d54a311d52b510e6)
-- [Classic USDC payment with a numeric memo](https://horizon-testnet.stellar.org/transactions/f30c95e03715e7c7a429587b81257885571b82a7656f995c2e6e9e78cec2946b)
-- [Return after expiry](https://horizon-testnet.stellar.org/transactions/d03f12c55bb7d90659212d290d293bd721a37ee2d993f9aff6b4cb17745dbca8)
-- [Failed payment to a full trustline](https://horizon-testnet.stellar.org/transactions/7f0226913c1d520eea8213afe0a66ae4d6870965bc887edf2c4d22f25cbc5c4e)
-  and [confirmed return](https://horizon-testnet.stellar.org/transactions/8173ad6f53ee4ac76beec412405566054a872fe6aef95ff282660f620a82d971)
+- [Wallet deployment](https://horizon-testnet.stellar.org/transactions/3918286055da1cc84c1db5470307fc8a441b22b726b8a13a3daa49a9c8c6ab82),
+  [USDC purchase](https://horizon-testnet.stellar.org/transactions/c76cdf7dd872beed9998edba4f07ff042ddaba8ecdc6dd43367390c453d25574)
+  and [wallet deposit](https://horizon-testnet.stellar.org/transactions/a4232b0bfb5fcfc35e58a725ecdce749926e577ab81a28ee914b51a11da2d224)
+- [Locked instructions](https://horizon-testnet.stellar.org/transactions/28982f8fe850950c09c333c09f6fe5b9db3734518ef1feeb2dc916b1fb2b7c7b),
+  [passkey authorization](https://horizon-testnet.stellar.org/transactions/f94f4d2623a321bff4e478c8375ad1f3baa9d0579cbb11670dc677ab8e189647)
+  and [classic USDC payment with numeric memo](https://horizon-testnet.stellar.org/transactions/1283d12e37457acff233160a16c3960e37c1f288149e4b8663ba1f041d0c42e4)
+- [Return after expiry](https://horizon-testnet.stellar.org/transactions/27663d79da014f638de4f12b7d92279134910db6281247c7a34764a9e945103b)
+- [Failed payment to a full trustline](https://horizon-testnet.stellar.org/transactions/751cccac66a9404aca80fc4a68720b096c0f84b0d7d5b612af9018e3c0fd9430)
+  and [confirmed return](https://horizon-testnet.stellar.org/transactions/949c728af31f87d29ab392a64207e5a2452d23ca795c1013c227b302ec105ba2)
 
-Testnet resets can remove accounts and history. `npm test` runs offline
-protocol checks; `npm run check` checks TypeScript. `npm run build` produces
-standalone wallet and relay sites in `dist/site` for HTTPS hosting.
+Run `npm run verify` to check the [public transfer codes](docs/receipts.json)
+against Horizon and RPC. This is read-only. Testnet resets can remove accounts
+and history. The ledger proves payment terms and fee payers. Reproduce the
+server shutdown with the browser test below.
+
+## Development
+
+| Command | Purpose |
+| --- | --- |
+| `npm run check` | Type-check the application and protocol tests. |
+| `npm test` | Check amounts, memo encoding, transaction sequences and ledger windows offline. |
+| `npm run build` | Build the standalone wallet and relay for HTTPS hosting in `dist/site`. |
+| `npm run test:live` | Create fresh Testnet accounts and run payments through the browser. |
+
+For the live test, install Chromium with `npx playwright-core install chromium`
+or set `CHROME` to an existing executable. The test starts separate processes
+on ports 5273 and 5274, stops the wallet, checks that HTTP connections fail,
+then verifies the memo, destination balance, returns and released reserves.
+Chromium provides a virtual WebAuthn authenticator and camera. The camera
+input comes from the wallet's QR; funding, exchange quotes, transactions and
+ledger reads use public Testnet services. Screenshots stay in `test-results/`.
+
+See [How a transfer settles](docs/protocol.md) for the account permissions,
+return sequence, signing model and compatibility requirements.
 
 Airlock cannot undo delivery or correct a memo entered at approval. Issuer
 restrictions, network changes, lost instructions or exhaustion of all three
