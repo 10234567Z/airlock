@@ -3,7 +3,7 @@ import { decimal } from '../../src/core/values.ts';
 import { classic, horizon, walletBalance } from '../../src/stellar/network.ts';
 import { click, heading, screenshot } from './devices.mjs';
 import { checkExchange } from './wallet.mjs';
-import { quotedXlm } from './reserves.mjs';
+import { checkDepositFees, quotedXlm } from './reserves.mjs';
 
 // Close a tab immediately after submission of the purchase. No wallet
 // deposit has been signed yet. The original tab can recover the USDC.
@@ -64,9 +64,10 @@ export async function retainedBalance(page, wallet, total) {
   await click(modal, 'Review deposit');
   await modal.getByText('From classic account').locator('..').getByText(`${decimal(direct)} USDC`).waitFor();
   assert.equal(await modal.getByText('Buy on Stellar').count(), 0);
+  const feeLimit = await quotedXlm(modal, 'Network fee limit');
   await click(modal, 'Confirm deposit');
   await heading(modal, 'USDC added');
-  assert.equal(await modal.getByRole('link').count(), 1);
+  await checkDepositFees(modal, feeLimit, false);
   await click(modal, 'Done');
   await shown(retained).waitFor();
   assert.equal((await classic(payer)).line.balance, retained);

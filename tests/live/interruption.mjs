@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { TransactionBuilder } from '@stellar/stellar-sdk';
 import { decimal } from '../../src/core/values.ts';
-import { classic, horizon, network, walletBalance } from '../../src/stellar/network.ts';
+import { classic, horizon, network, server, walletBalance } from '../../src/stellar/network.ts';
+import { maxFee } from '../../src/stellar/submit.ts';
 import { click, passkeyUses, screenshot } from './devices.mjs';
 import { checkExchange } from './wallet.mjs';
 import { quotedXlm } from './reserves.mjs';
@@ -47,6 +48,7 @@ export async function interruptedDeposit(approval, wallet, amount, retained) {
     await modal.getByLabel('Amount').fill(decimal(amount));
     await click(modal, 'Review deposit');
     const maximum = await quotedXlm(modal, 'Maximum cost');
+    const feeLimit = await quotedXlm(modal, 'Network fee limit');
     assert.equal(await modal.getByText('New trustline reserve').count(), 0);
     const buy = amount - retained;
     await modal.getByText('From classic account').locator('..').getByText(`${decimal(retained)} USDC`).waitFor();
@@ -79,12 +81,17 @@ export async function interruptedDeposit(approval, wallet, amount, retained) {
     await click(page, 'Check previous deposit');
     await modal.getByText(/Transaction confirmed in ledger/).waitFor();
     assert.equal(await modal.locator('a').getAttribute('href'), `${horizon}/transactions/${hash}`);
+    const tx = await server.getTransaction(hash);
+    assert.equal(tx.status, 'SUCCESS');
+    await modal.getByText(`Network fee paid: ${decimal(tx.resultXdr.feeCharged)} XLM`).waitFor();
     // The lock is free, but the interrupted deposit still needs review.
     await click(approval, 'Approve with passkey');
     await approval.getByRole('alert').filter({ hasText: 'Check previous deposit' }).waitFor();
     assert.equal(passkeyUses(approval), assertions);
     await screenshot(page, 'deposit-recovered');
     await click(modal, 'Review balances');
+    await approval.getByRole('alert').filter({ hasText: 'Check previous deposit' }).waitFor({ state: 'hidden' });
+    assert.equal(passkeyUses(approval), assertions);
     await view.waitFor({ state: 'hidden' });
     await other.getByRole('button', { name: 'Add USDC', exact: true }).waitFor();
     await other.locator('[data-balance]').filter({ hasText: decimal(before + amount) }).waitFor();
@@ -95,6 +102,8 @@ export async function interruptedDeposit(approval, wallet, amount, retained) {
     assert.deepEqual(sent.map(tx => [tx.source, BigInt(tx.sequence)]), [
       [payer, account.seqNum + 1n], [payer, account.seqNum + 2n],
     ]);
+    assert.equal(feeLimit, BigInt(sent[0].fee) + maxFee);
+    assert.ok(BigInt(sent[1].fee) <= maxFee);
     assert.equal((await classic(payer)).account.seqNum, account.seqNum + 2n);
     assert.ok(lost >= 2, 'Both confirmation attempts must be independent of RPC.');
     console.log('One deposit across three tabs. Blocked competing approvals until confirmation and review:', hash);

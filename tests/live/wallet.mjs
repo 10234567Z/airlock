@@ -3,10 +3,11 @@ import { decode } from '../../src/core/code.ts';
 import { amountOf, decimal } from '../../src/core/values.ts';
 import { parseRequest, requestCode } from '../../src/core/request.ts';
 import { classic, horizon, issuer, server, walletBalance } from '../../src/stellar/network.ts';
+import { maxFee } from '../../src/stellar/submit.ts';
 import { click, heading, output, passkeyUses, screenshot } from './devices.mjs';
 import { setRequirement } from './requirement.mjs';
 import { retryUnfunded } from './repeat.mjs';
-import { checkReserveFallback, checkSetup, quotedXlm, reviewSetup } from './reserves.mjs';
+import { checkDepositFees, checkFundingFee, checkReserveFallback, checkSetup, quotedXlm, reviewSetup } from './reserves.mjs';
 
 // Compare the displayed maximum with both the signed operation and the
 // XLM actually spent. Existing classic USDC must reduce the purchase.
@@ -83,6 +84,7 @@ export async function createWallet(page, total) {
   await click(modal, 'Review deposit');
   const price = await quotedXlm(modal, 'Quoted cost');
   const maximum = await quotedXlm(modal, 'Maximum cost');
+  const limit = await quotedXlm(modal, 'Network fee limit');
   assert.ok(maximum >= price && maximum * 100n <= price * 101n);
   const reserve = await quotedXlm(modal, 'New trustline reserve');
   assert.equal(reserve, BigInt((await server.getLatestLedger()).headerXdr.baseReserve));
@@ -90,7 +92,7 @@ export async function createWallet(page, total) {
   await click(modal, 'Confirm deposit');
   await heading(modal, 'USDC added');
   await screenshot(page, 'deposit');
-  const receipts = await modal.locator('a').evaluateAll(links => links.map(a => a.href));
+  const receipts = await checkDepositFees(modal, limit);
   console.log('Exchange and deposit:', receipts);
   await click(modal, 'Done');
   await page.locator('[data-balance]').filter({ hasText: decimal(total) }).waitFor();
@@ -210,9 +212,12 @@ export async function prepare(page, payment, ledgers, name, requestImage, retry)
 
 export async function approveDraft(page, payment, name) {
   const before = passkeyUses(page);
+  await page.getByText(/temporary sender address/).waitFor();
+  await page.getByText(`Your classic account pays up to ${decimal(maxFee)} Testnet XLM in funding fees.`).waitFor();
   await click(page, 'Approve with passkey');
   await heading(page, 'Ready to deliver');
   assert.equal(passkeyUses(page), before + 1);
+  await checkFundingFee(page);
   await screenshot(page, `${name}-ready`);
   await screenshot(page, `${name}-mobile`, 360, 800);
   const code = await page.locator('.qr textarea').inputValue();
