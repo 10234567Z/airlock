@@ -47,6 +47,11 @@ export function Balance({ wallet, payer, status, error, refresh, deposit, setDep
     </div>
     {error ? <Alert text={error} retry={refresh} /> : !status ? <Busy step="Reading USDC balance" /> :
       <div class="row wrap"><strong class="display number" data-balance>{decimal(status.balance)}</strong><AssetLabel /></div>}
+    {status?.classicBalance ? <div class="stack tight small">
+      <strong>{decimal(status.classicBalance)} USDC in your classic account</strong>
+      <span>{previous ? 'Check the previous deposit before moving this balance.' :
+        'This is separate from your wallet balance. Add USDC uses it first.'}</span>
+    </div> : null}
     <button class="btn bright" disabled={!previous && !status} onClick={() => { setPrevious(lastSubmission(payer)); setDeposit(''); }}>
       {previous ? 'Check previous deposit' : <><Plus size={19} />Add USDC</>}
     </button>

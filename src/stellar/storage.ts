@@ -1,6 +1,6 @@
 import { Operation, SorobanDataBuilder, scValToNative, type Transaction, type xdr } from '@stellar/stellar-sdk';
 import { ensure } from '../core/values.ts';
-import { balanceKey, instanceKey, network, server } from './network.ts';
+import { balanceKey, instanceKey, network, server, trustKey } from './network.ts';
 import { maxFee, type Payer, type Receipt, submit, transaction } from './submit.ts';
 import { type Wallet, walletSigner } from './wallet.ts';
 
@@ -8,15 +8,20 @@ const day = 17_280; // Approximate at five seconds per closed ledger.
 export const duration = 90 * day;
 export type WalletStatus = Awaited<ReturnType<typeof walletStatus>>;
 
-// Fetch both keys in the same ledger. The instance and the token's balance
-// entry have independent lifetimes. A new wallet may have no balance entry.
-export async function walletStatus(wallet: Wallet) {
+// Read both balances at one ledger so a deposit cannot appear in both
+// accounts while it settles. Only the contract records have a storage TTL.
+export async function walletStatus(wallet: Wallet, feeAccount?: string) {
   const instance = instanceKey(wallet.id);
   const funds = balanceKey(wallet.id);
-  const { entries, latestLedger: ledger } = await server.getLedgerEntries(instance, funds);
+  const trust = feeAccount ? trustKey(feeAccount) : undefined;
+  const keys = trust ? [instance, funds, trust] : [instance, funds];
+  const { entries, latestLedger: ledger } = await server.getLedgerEntries(...keys);
   const entry = (key: xdr.LedgerKey) => entries.find(e => e.key.toXDR('hex') === key.toXDR('hex'));
   const contract = entry(instance);
   const asset = entry(funds);
+  const line = trust && entry(trust)?.val;
+  ensure(!line || line.type === 'trustline', 'Could not verify the classic USDC balance.');
+  const classicBalance = trust ? line?.trustLine.balance ?? 0n : undefined;
   ensure(contract?.liveUntilLedgerSeq && contract.liveUntilLedgerSeq >= ledger,
     'This wallet is unavailable. Its storage may be archived or Testnet may have reset.');
   ensure(walletSigner(wallet.id, contract.val) === wallet.publicKey, 'Wallet signer changed. Reconnect your passkey.');
@@ -33,7 +38,7 @@ export async function walletStatus(wallet: Wallet) {
   const balanceUntil = asset?.liveUntilLedgerSeq;
   const until = Math.min(instanceUntil, balanceUntil ?? instanceUntil);
   return {
-    balance, instanceUntil, balanceUntil, until, ledger,
+    balance, classicBalance, instanceUntil, balanceUntil, until, ledger,
     days: Math.ceil((until - ledger) / day), canExtend: until - ledger < duration - day,
   };
 }

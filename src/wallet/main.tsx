@@ -18,7 +18,7 @@ import { Connect } from './Connect.tsx';
 import { NewTransfer } from './NewTransfer.tsx';
 
 function Dashboard({ wallet, payer, request }: { wallet: Wallet; payer: Payer; request?: string }) {
-  const { data, error, refresh } = useLive(() => walletStatus(wallet), wallet.id, 12_000);
+  const { data, error, refresh } = useLive(() => walletStatus(wallet, payer.id), `${wallet.id}:${payer.id}`, 12_000);
   // Both the balance card and an underfunded request open the same review.
   const [deposit, setDeposit] = useState<string>();
   return <div class="stack loose">

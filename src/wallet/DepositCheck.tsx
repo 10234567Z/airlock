@@ -45,8 +45,11 @@ export function DepositCheck({ payer, step, close }: Props) {
         <CircleCheck size={18} />Transaction confirmed in ledger #{data.receipt.ledger}
       </div>}
       <Alert text={data?.warning} />
-      <p class="small">Check your balances before adding more USDC. The exchange and wallet deposit are separate transactions.
-        Any USDC still in the classic account is available for your next deposit.</p>
+      {step.stage === 'exchange' && data?.receipt ?
+        <p class="small">The exchange bought USDC for your classic account. To move it to your passkey wallet,
+          select <strong>Add USDC</strong> and then <strong>Use available</strong>. Review the amount before confirming.</p> :
+        <p class="small">Check your balances before adding more USDC. The exchange and wallet deposit are separate transactions.
+          Any USDC still in the classic account is available for your next deposit.</p>}
       <Alert text={job.error} />
       {data && !data.busy && <button class="btn" disabled={job.busy} onClick={() => job.run(async () => {
         await acknowledge(payer, step.hash);
