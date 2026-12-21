@@ -2,6 +2,7 @@
 
 [Open wallet](https://10234567z.github.io/airlock/) ·
 [Open relay](https://10234567z.github.io/airlock/relay/) ·
+[Watch the two-minute demo](https://10234567z.github.io/airlock/demo/) ·
 [View a settled payment][web]
 
 Airlock is for people paying a shared Stellar deposit address from a passkey
@@ -126,6 +127,14 @@ does not change transfer deadlines. Airlock cannot restore an archived
 wallet or prevent a Testnet reset.
 
 ## Verify on Stellar
+
+In the [recorded demo](https://10234567z.github.io/airlock/demo/), the wallet
+server stops before Stellar confirms funding. A separate browser rejects a
+copy of the backup with memo `4243`, then uses the original to deliver
+[0.05 USDC with memo ID `4242`](https://horizon-testnet.stellar.org/transactions/0313dd18ea2ada007c7e418c2d2bb62264a3afac330ce7f075ea7ce82a09de41).
+The relay also [returns a separate 0.02 USDC transfer](https://horizon-testnet.stellar.org/transactions/91aaca140a1d2f49819ac2243fe3f03b313e8383e76ae3af79a6f908be8db212)
+one ledger after its cutoff. The demo page includes both receipts, English
+captions and recording details.
 
 The [shutdown test and evidence archive](https://github.com/10234567Z/airlock/releases/tag/v0.1.0-testnet)
 follow a payment whose sender never received the funding response. Download
