@@ -1,0 +1,177 @@
+WEBVTT
+
+1
+00:00:00.340 --> 00:00:03.100
+You hit send, and your wallet
+goes offline.
+
+2
+00:00:03.680 --> 00:00:05.270
+Would you hit send again?
+
+3
+00:00:05.910 --> 00:00:08.550
+I built Airlock so I wouldn’t
+have to guess.
+
+4
+00:00:08.630 --> 00:00:11.300
+Say we both make deposits
+to this address.
+
+5
+00:00:11.770 --> 00:00:14.290
+The service tells them apart
+by the memo.
+
+6
+00:00:14.540 --> 00:00:16.640
+Mine’s 4242.
+
+7
+00:00:17.270 --> 00:00:18.650
+Here’s the catch.
+
+8
+00:00:19.050 --> 00:00:22.050
+My passkey wallet uses a smart contract,
+
+9
+00:00:22.380 --> 00:00:25.460
+and Stellar won’t let me put
+a memo on that call.
+
+10
+00:00:26.490 --> 00:00:28.740
+So how do I get that number through?
+
+11
+00:00:29.840 --> 00:00:32.990
+Let me grab some Testnet USDC
+and I’ll show you.
+
+12
+00:00:34.000 --> 00:00:36.720
+I’ll give this payment
+about ten minutes.
+
+13
+00:00:37.720 --> 00:00:39.820
+My wallet funds a temporary account
+
+14
+00:00:39.890 --> 00:00:42.230
+that can make one regular Stellar payment
+
+15
+00:00:42.300 --> 00:00:44.090
+with the exact memo I picked.
+
+16
+00:00:45.100 --> 00:00:47.810
+I save those instructions as a QR code,
+
+17
+00:00:48.600 --> 00:00:50.730
+then approve them with my passkey.
+
+18
+00:00:51.740 --> 00:00:53.660
+Now for the fun part.
+
+19
+00:00:53.840 --> 00:00:56.600
+I block the reply
+and kill the wallet server.
+
+20
+00:00:57.050 --> 00:01:00.070
+It’s already down when Stellar
+confirms the funding.
+
+21
+00:01:00.650 --> 00:01:03.840
+This other page, the relay,
+can finish the payment.
+
+22
+00:01:04.430 --> 00:01:07.190
+But can I change just one digit
+of that memo?
+
+23
+00:01:07.790 --> 00:01:09.920
+Nope. Nothing gets sent.
+
+24
+00:01:10.500 --> 00:01:12.910
+Now let’s try the original QR code.
+
+25
+00:01:13.630 --> 00:01:16.340
+The relay can submit
+exactly what I approved,
+
+26
+00:01:16.410 --> 00:01:18.170
+and it even covers the fee.
+
+27
+00:01:19.040 --> 00:01:20.570
+And there it is!
+
+28
+00:01:20.840 --> 00:01:24.570
+The payment went through,
+and my wallet server’s still offline.
+
+29
+00:01:25.240 --> 00:01:27.240
+Look at the memo on the other end.
+
+30
+00:01:27.510 --> 00:01:30.550
+4242. That’s my deposit.
+
+31
+00:01:31.110 --> 00:01:34.800
+You can check the signature yourself,
+right here on the receipt.
+
+32
+00:01:35.150 --> 00:01:37.480
+The relay never needed my passkey.
+
+33
+00:01:38.010 --> 00:01:40.780
+I restarted the wallet
+for one more test.
+
+34
+00:01:40.960 --> 00:01:43.930
+This time, I let a second payment expire.
+
+35
+00:01:44.130 --> 00:01:46.040
+It doesn’t come back on its own.
+
+36
+00:01:46.150 --> 00:01:49.870
+I click Return to wallet.
+The relay pays the fee…
+
+37
+00:01:50.460 --> 00:01:52.120
+and I’ve got my money back.
+
+38
+00:01:52.890 --> 00:01:54.370
+And that first deposit?
+
+39
+00:01:54.830 --> 00:01:56.470
+I only hit send once.
+
+40
+00:01:56.820 --> 00:01:59.480
+Scan here to check it on Stellar Testnet.

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#082d26">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Airlock · A passkey payment after the wallet goes offline</title>
+  <meta name="description" content="Watch the wallet server stop during approval, then verify the exact USDC payment and a separate return on Stellar Testnet.">
+  <meta property="og:title" content="Airlock · A passkey payment after the wallet goes offline">
+  <meta property="og:description" content="A two-minute demonstration with two verifiable Stellar Testnet receipts.">
+  <meta property="og:image" content="https://10234567z.github.io/airlock/demo/Airlock-Cover.jpg?v=2dd7eca1242e">
+  <meta property="og:image:alt" content="The wallet goes offline. Can the payment still arrive?">
+  <meta property="og:url" content="https://10234567z.github.io/airlock/demo/">
+  <link rel="icon" href="../mark.svg">
+  <link rel="stylesheet" href="demo.css?v=ae13b141e731">
+  <script src="chapters.js" defer></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="../"><img src="../mark.svg" width="36" height="36" alt="">Airlock</a>
+    <nav aria-label="Try Airlock">
+      <a href="../relay/">Relay</a>
+      <a class="wallet" href="../">Open wallet <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <main>
+    <div class="intro">
+      <p class="eyebrow">Stellar Hacks: Full Orbit <span>/</span> 02:00</p>
+      <h1>A payment after the wallet goes offline</h1>
+    </div>
+    <div class="watch">
+      <video controls playsinline preload="metadata" width="1920" height="1080"
+        poster="Airlock-Cover.jpg?v=2dd7eca1242e" aria-label="Airlock payment and return on Stellar Testnet" src="Airlock-Final.mp4?v=c0c7b72eb627">
+        <track kind="captions" label="English" srclang="en" src="Airlock-Final.en.vtt?v=3cee9ad1c2b7" default>
+        <a href="Airlock-Final.mp4?v=c0c7b72eb627">Open the two-minute MP4</a>
+      </video>
+      <section class="chapters" aria-labelledby="jump" hidden>
+        <h2 id="jump">Chapters</h2>
+        <button data-at="0"><span>00:00</span> Why memo 4242 matters</button>
+        <button data-at="17"><span>00:17</span> Set up a passkey wallet</button>
+        <button data-at="34"><span>00:34</span> Lock the payment</button>
+        <button data-at="51.64"><span>00:51</span> Stop the wallet server</button>
+        <button data-at="64"><span>01:04</span> Change one digit</button>
+        <button data-at="70"><span>01:10</span> Deliver from the relay</button>
+        <button data-at="85"><span>01:25</span> Verify the receipt</button>
+        <button data-at="98"><span>01:38</span> Return a second transfer</button>
+      </section>
+    </div>
+    <div class="tools">
+      <a href="Airlock-Final.mp4?v=c0c7b72eb627">Open MP4 (49.4 MB)</a>
+      <a href="Airlock-Final.en.vtt?v=3cee9ad1c2b7" download="Airlock-Final.en.vtt">English captions</a>
+      <a href="https://github.com/10234567Z/airlock#how-to-run">Source &amp; setup</a>
+    </div>
+    <section class="evidence" aria-labelledby="verify">
+      <h2 id="verify">Check both transfers on Stellar Testnet</h2>
+      <div class="receipts">
+        <article>
+          <h3>0.05 USDC delivered</h3>
+          <p>The wallet’s funding response never arrived. The relay rejected memo 4243 locally and submitted the original payment with memo ID 4242.</p>
+          <a href="../relay/#receipt/AIRLOCK:T1:GD3QLKJGP4LRN3RRJGXZGF7AQLQY6QLAR7W4X7XUZ7MEH7HFBMK6MK5L:CDJZ67C5W4GNXWS7K43AQQGXNYFS3YYHQECHHR6CI2I2JIYX4QDZE56I:GDB2BM7HXTNGVYZPFFDPVVQHBUDBIS2T27QRS3XZTNO4GIDBBR3OTQ36:GDMUNAKEHKJAVR5PGKPYZNC4SAIRKHUBTSCYKKF57B2HMUX2QAVN3KML:0.05:6350697:6350817:I:34323432">Payment receipt</a>
+          <a href="https://horizon-testnet.stellar.org/transactions/0313dd18ea2ada007c7e418c2d2bb62264a3afac330ce7f075ea7ce82a09de41">Ledger 6,350,705</a>
+        </article>
+        <article>
+          <h3>0.02 USDC returned</h3>
+          <p>A separate request for memo ID 8080 expired. The relay submitted the return one ledger after cutoff. Someone must submit it and pay the fee.</p>
+          <a href="../relay/#receipt/AIRLOCK:T1:GCRACGH3O5XYDEFOBB7A2JBOWWR5GOJTUIAYKP2AHB7BR266IIT36DVQ:CDJZ67C5W4GNXWS7K43AQQGXNYFS3YYHQECHHR6CI2I2JIYX4QDZE56I:GDB2BM7HXTNGVYZPFFDPVVQHBUDBIS2T27QRS3XZTNO4GIDBBR3OTQ36:GDMUNAKEHKJAVR5PGKPYZNC4SAIRKHUBTSCYKKF57B2HMUX2QAVN3KML:0.02:6350716:6350728:I:38303830">Return receipt</a>
+          <a href="https://horizon-testnet.stellar.org/transactions/91aaca140a1d2f49819ac2243fe3f03b313e8383e76ae3af79a6f908be8db212">Ledger 6,350,729</a>
+        </article>
+      </div>
+    </section>
+    <details>
+      <summary>Read the English transcript</summary>
+      <p>You hit send, and your wallet goes offline. Would you hit send again? I built Airlock so I wouldn’t have to guess. Say we both make deposits to this address. The service tells them apart by the memo. Mine’s 4242.</p>
+      <p>Here’s the catch. My passkey wallet uses a smart contract, and Stellar won’t let me put a memo on that call. So how do I get that number through? Let me grab some Testnet USDC and I’ll show you.</p>
+      <p>I’ll give this payment about ten minutes. My wallet funds a temporary account that can make one regular Stellar payment with the exact memo I picked. I save those instructions as a QR code, then approve them with my passkey.</p>
+      <p>Now for the fun part. I block the reply and kill the wallet server. It’s already down when Stellar confirms the funding. This other page, the relay, can finish the payment. But can I change just one digit of that memo?</p>
+      <p>Nope. Nothing gets sent. Now let’s try the original QR code. The relay can submit exactly what I approved, and it even covers the fee.</p>
+      <p>And there it is! The payment went through, and my wallet server’s still offline. Look at the memo on the other end. 4242. That’s my deposit. You can check the signature yourself, right here on the receipt. The relay never needed my passkey.</p>
+      <p>I restarted the wallet for one more test. This time, I let a second payment expire. It doesn’t come back on its own. I click Return to wallet. The relay pays the fee… and I’ve got my money back. And that first deposit? I only hit send once. Scan here to check it on Stellar Testnet.</p>
+    </details>
+  </main>
+</body>
+</html>
