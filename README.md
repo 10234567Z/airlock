@@ -134,7 +134,11 @@ copy of the backup with memo `4243`, then uses the original to deliver
 [0.05 USDC with memo ID `4242`](https://horizon-testnet.stellar.org/transactions/0313dd18ea2ada007c7e418c2d2bb62264a3afac330ce7f075ea7ce82a09de41).
 The relay also [returns a separate 0.02 USDC transfer](https://horizon-testnet.stellar.org/transactions/91aaca140a1d2f49819ac2243fe3f03b313e8383e76ae3af79a6f908be8db212)
 one ledger after its cutoff. The demo page includes both receipts, English
-captions and recording details.
+captions and a transcript.
+
+The test used Playwright, a virtual passkey and a test receiver. The wallet
+and relay ran in separate Chromium processes on the same computer. The demo
+enlarges screens, shortens waits and shows excerpts of the shell output.
 
 The [shutdown test and evidence archive](https://github.com/10234567Z/airlock/releases/tag/v0.1.0-testnet)
 follow a payment whose sender never received the funding response. Download
